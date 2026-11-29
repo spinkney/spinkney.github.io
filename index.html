@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
 
 <meta charset="utf-8">
-<meta name="generator" content="quarto-1.10.18">
+<meta name="generator" content="quarto-1.11.9">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
@@ -40,14 +40,15 @@ ul.task-list li input[type="checkbox"] {
 <script src="site_libs/quarto-listing/quarto-listing.js"></script>
 <script src="site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
 <script src="site_libs/quarto-html/popper.min.js"></script>
 <script src="site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="site_libs/quarto-html/anchor.min.js"></script>
 <link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="site_libs/quarto-html/quarto-syntax-highlighting-2a71ad880a2ccf5ed4c8ee051ed84066.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-95a4cf149630f2346bef48ad5c5619c9.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-92adcf7e78f4178a405fef6eb193be36.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-f2383e942e19fe02ab2cad575f3ae4dd.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -97,12 +98,6 @@ ul.task-list li input[type="checkbox"] {
       window['quarto-listing-loaded']();
     }
   });
-
-  window.addEventListener('hashchange',() => {
-    if (window['quarto-listing-loaded']) {
-      window['quarto-listing-loaded']();
-    }
-  })
   </script>
 <style>
   @media (min-width: 992px) {
@@ -151,19 +146,18 @@ window.Quarto = {
 
 </head>
 
-<body class="nav-fixed quarto-light">
+<body class="nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
 
 <div id="quarto-search-results"></div>
   <header id="quarto-header" class="headroom fixed-top quarto-banner">
-    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark" aria-label="Site">
       <div class="navbar-container container-fluid">
       <div class="navbar-brand-container mx-auto">
     <a class="navbar-brand" href="./index.html">
     <span class="navbar-title">Pinkney’s Sufficient Stats</span>
     </a>
   </div>
-            <div id="quarto-search" class="" title="Search"></div>
-          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
   <span class="navbar-toggler-icon"></span>
 </button>
           <div class="collapse navbar-collapse" id="navbarCollapse">
@@ -192,6 +186,7 @@ window.Quarto = {
           </div> <!-- /navcollapse -->
             <div class="quarto-navbar-tools">
 </div>
+            <div id="quarto-search" class="" title="Search"></div>
       </div> <!-- /container-fluid -->
     </nav>
 </header>
@@ -218,9 +213,9 @@ window.Quarto = {
 <!-- margin-sidebar -->
     <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
         
-    <h5 class="quarto-listing-category-title">Categories</h5><div class="quarto-listing-category category-default"><div class="category" data-category="">All <span class="quarto-category-count">(9)</span></div><div class="category" data-category="Y29ycmVsYXRpb24=">correlation <span class="quarto-category-count">(3)</span></div><div class="category" data-category="bW9kZWw=">model <span class="quarto-category-count">(1)</span></div><div class="category" data-category="cGFyYW1ldGVyaXphdGlvbnM=">parameterizations <span class="quarto-category-count">(3)</span></div><div class="category" data-category="cXVhbnRpbGU=">quantile <span class="quarto-category-count">(4)</span></div><div class="category" data-category="c3Rhbg==">stan <span class="quarto-category-count">(9)</span></div></div></div>
+    <h5 class="quarto-listing-category-title">Categories</h5><div class="quarto-listing-category category-default"><div class="category" data-category="">All <span class="quarto-category-count">(10)</span></div><div class="category" data-category="Y29ycmVsYXRpb24=">correlation <span class="quarto-category-count">(3)</span></div><div class="category" data-category="aGllcmFyY2hpY2FsLW1vZGVscw==">hierarchical-models <span class="quarto-category-count">(1)</span></div><div class="category" data-category="bGVhbjQ=">lean4 <span class="quarto-category-count">(1)</span></div><div class="category" data-category="bW9kZWw=">model <span class="quarto-category-count">(1)</span></div><div class="category" data-category="cGFyYW1ldGVyaXphdGlvbnM=">parameterizations <span class="quarto-category-count">(4)</span></div><div class="category" data-category="cXVhbnRpbGU=">quantile <span class="quarto-category-count">(4)</span></div><div class="category" data-category="c3Rhbg==">stan <span class="quarto-category-count">(10)</span></div></div></div>
 <!-- main -->
-<main class="content quarto-banner-title-block" id="quarto-document-content">
+<main class="content quarto-banner-title-block" id="quarto-document-content" tabindex="-1">
 
 
 
@@ -245,19 +240,54 @@ window.Quarto = {
     </div>
 </div>
 <div class="list quarto-listing-default">
-<div class="quarto-post image-right" data-index="0" data-categories="c3RhbiUyQ2NvcnJlbGF0aW9uJTJDcGFyYW1ldGVyaXphdGlvbnM=" data-listing-date-sort="1786147200000" data-listing-file-modified-sort="1786397343419" data-listing-date-modified-sort="1786320000000" data-listing-reading-time-sort="46" data-listing-word-count-sort="9047">
-<div class="thumbnail"><a href="./posts/post-12-corr-bounds/corr-bounds.html" class="no-external">
+<div class="quarto-post image-right" data-index="0" data-categories="c3RhbiUyQ2hpZXJhcmNoaWNhbC1tb2RlbHMlMkNwYXJhbWV0ZXJpemF0aW9ucyUyQ2xlYW40" data-listing-date-sort="1795910400000" data-listing-file-modified-sort="1795950011821" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="66" data-listing-word-count-sort="13114">
+<div class="thumbnail"><a href="./posts/post-13-s2z-fisher-geometry/s2z-fisher-geometry.html" class="no-external-icon">
+
+<img loading="lazy" src="./posts/post-13-s2z-fisher-geometry/thumbnail.png" class="thumbnail-image">
+
+</a></div>
+<div class="body">
+<h3 class="no-anchor listing-title">
+<a href="./posts/post-13-s2z-fisher-geometry/s2z-fisher-geometry.html" class="no-external-icon">Frequentist’s are our Friends: A Bayesian’s Hierarchical Story</a>
+</h3>
+<div class="listing-categories">
+
+<div class="listing-category" onclick="window.quartoListingCategory('c3Rhbg=='); return false;">stan</div>
+
+<div class="listing-category" onclick="window.quartoListingCategory('aGllcmFyY2hpY2FsLW1vZGVscw=='); return false;">hierarchical-models</div>
+
+<div class="listing-category" onclick="window.quartoListingCategory('cGFyYW1ldGVyaXphdGlvbnM='); return false;">parameterizations</div>
+
+<div class="listing-category" onclick="window.quartoListingCategory('bGVhbjQ='); return false;">lean4</div>
+
+</div>
+<div class="listing-description">
+<a href="./posts/post-13-s2z-fisher-geometry/s2z-fisher-geometry.html" class="no-external-icon">
+<p>What frequentist effects coding and Fisher information do inside a Bayesian hierarchical model: exact orthogonalization, Loewner dominance, Louis’s missing-information identity, partially centered sum-to-zero contrasts, and why HMC still needs the Bayesian typical set.</p>
+</a>
+</div>
+</div>
+<div class="metadata">
+<a href="./posts/post-13-s2z-fisher-geometry/s2z-fisher-geometry.html" class="no-external-icon">
+<div class="listing-date">
+Nov 29, 2026
+</div>
+<div class="listing-author">
+Sean Pinkney
+</div>
+</a>
+</div>
+</div>
+<div class="quarto-post image-right" data-index="1" data-categories="c3RhbiUyQ2NvcnJlbGF0aW9uJTJDcGFyYW1ldGVyaXphdGlvbnM=" data-listing-date-sort="1786147200000" data-listing-file-modified-sort="1795950011820" data-listing-date-modified-sort="1786320000000" data-listing-reading-time-sort="46" data-listing-word-count-sort="9047">
+<div class="thumbnail"><a href="./posts/post-12-corr-bounds/corr-bounds.html" class="no-external-icon">
 
 <p class="card-img-top"><img loading='lazy' src="posts/post-12-corr-bounds/corr-bounds_files/figure-html/fig-schur-ellipsoid-slabs-1.png"  class="thumbnail-image card-img"/></p>
 
 </a></div>
 <div class="body">
 <h3 class="no-anchor listing-title">
-<a href="./posts/post-12-corr-bounds/corr-bounds.html" class="no-external">Bounded Correlation Matrices: Sign Constraints, Finite Boxes, and Exact Values</a>
+<a href="./posts/post-12-corr-bounds/corr-bounds.html" class="no-external-icon">Bounded Correlation Matrices: Sign Constraints, Finite Boxes, and Exact Values</a>
 </h3>
-<div class="listing-subtitle">
-<a href="./posts/post-12-corr-bounds/corr-bounds.html" class="no-external"></a>
-</div>
 <div class="listing-categories">
 
 <div class="listing-category" onclick="window.quartoListingCategory('c3Rhbg=='); return false;">stan</div>
@@ -267,12 +297,14 @@ window.Quarto = {
 <div class="listing-category" onclick="window.quartoListingCategory('cGFyYW1ldGVyaXphdGlvbnM='); return false;">parameterizations</div>
 
 </div>
-<div class="delink listing-description"><a href="./posts/post-12-corr-bounds/corr-bounds.html" class="no-external">
+<div class="listing-description">
+<a href="./posts/post-12-corr-bounds/corr-bounds.html" class="no-external-icon">
 My previous post used a triangular basis to sample correlation matrices with exact structural zeros. Given the preceding Cholesky rows, each zero is a homogeneous linear…
-</a></div>
+</a>
+</div>
 </div>
 <div class="metadata">
-<a href="./posts/post-12-corr-bounds/corr-bounds.html" class="no-external">
+<a href="./posts/post-12-corr-bounds/corr-bounds.html" class="no-external-icon">
 <div class="listing-date">
 Aug 8, 2026
 </div>
@@ -282,19 +314,16 @@ Sean Pinkney
 </a>
 </div>
 </div>
-<div class="quarto-post image-right" data-index="1" data-categories="c3RhbiUyQ2NvcnJlbGF0aW9uJTJDcGFyYW1ldGVyaXphdGlvbnM=" data-listing-date-sort="1784073600000" data-listing-file-modified-sort="1786397343416" data-listing-date-modified-sort="1786147200000" data-listing-reading-time-sort="27" data-listing-word-count-sort="5385">
-<div class="thumbnail"><a href="./posts/post-11-corr-zeros-bakeoff/corr-zeros-bakeoff.html" class="no-external">
+<div class="quarto-post image-right" data-index="2" data-categories="c3RhbiUyQ2NvcnJlbGF0aW9uJTJDcGFyYW1ldGVyaXphdGlvbnM=" data-listing-date-sort="1784073600000" data-listing-file-modified-sort="1795950011818" data-listing-date-modified-sort="1786147200000" data-listing-reading-time-sort="27" data-listing-word-count-sort="5385">
+<div class="thumbnail"><a href="./posts/post-11-corr-zeros-bakeoff/corr-zeros-bakeoff.html" class="no-external-icon">
 
 <p class="card-img-top"><img loading='lazy' src="posts/post-11-corr-zeros-bakeoff/corr-zeros-bakeoff_files/figure-html/fig-divergence-scaling-1.png"  class="thumbnail-image card-img"/></p>
 
 </a></div>
 <div class="body">
 <h3 class="no-anchor listing-title">
-<a href="./posts/post-11-corr-zeros-bakeoff/corr-zeros-bakeoff.html" class="no-external">Structural Zeros in Correlation Matrices: A Thirteen-Parameterization Bake-Off</a>
+<a href="./posts/post-11-corr-zeros-bakeoff/corr-zeros-bakeoff.html" class="no-external-icon">Structural Zeros in Correlation Matrices: A Thirteen-Parameterization Bake-Off</a>
 </h3>
-<div class="listing-subtitle">
-<a href="./posts/post-11-corr-zeros-bakeoff/corr-zeros-bakeoff.html" class="no-external"></a>
-</div>
 <div class="listing-categories">
 
 <div class="listing-category" onclick="window.quartoListingCategory('c3Rhbg=='); return false;">stan</div>
@@ -304,12 +333,14 @@ Sean Pinkney
 <div class="listing-category" onclick="window.quartoListingCategory('cGFyYW1ldGVyaXphdGlvbnM='); return false;">parameterizations</div>
 
 </div>
-<div class="delink listing-description"><a href="./posts/post-11-corr-zeros-bakeoff/corr-zeros-bakeoff.html" class="no-external">
+<div class="listing-description">
+<a href="./posts/post-11-corr-zeros-bakeoff/corr-zeros-bakeoff.html" class="no-external-icon">
 Sometimes you know, before seeing any data, that certain correlations are exactly zero. For example, a priori knowledge that two variables are <em>marginally</em><sup>1</sup> unrelated occurs…
-</a></div>
+</a>
+</div>
 </div>
 <div class="metadata">
-<a href="./posts/post-11-corr-zeros-bakeoff/corr-zeros-bakeoff.html" class="no-external">
+<a href="./posts/post-11-corr-zeros-bakeoff/corr-zeros-bakeoff.html" class="no-external-icon">
 <div class="listing-date">
 Jul 15, 2026
 </div>
@@ -319,19 +350,16 @@ Sean Pinkney
 </a>
 </div>
 </div>
-<div class="quarto-post image-right" data-index="2" data-categories="c3RhbiUyQ2NvcnJlbGF0aW9u" data-listing-date-sort="1774915200000" data-listing-file-modified-sort="1786397344000" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="24" data-listing-word-count-sort="4649">
-<div class="thumbnail"><a href="./posts/post-5-compound-symmetric-block-toeplitz/compound-symmetric.html" class="no-external">
+<div class="quarto-post image-right" data-index="3" data-categories="c3RhbiUyQ2NvcnJlbGF0aW9u" data-listing-date-sort="1774915200000" data-listing-file-modified-sort="1795950012253" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="24" data-listing-word-count-sort="4649">
+<div class="thumbnail"><a href="./posts/post-5-compound-symmetric-block-toeplitz/compound-symmetric.html" class="no-external-icon">
 
 <p class="card-img-top"><img loading='lazy' src="posts/post-5-compound-symmetric-block-toeplitz/compound-symmetric_files/figure-html/fig-recovery-1.png"  class="thumbnail-image card-img"/></p>
 
 </a></div>
 <div class="body">
 <h3 class="no-anchor listing-title">
-<a href="./posts/post-5-compound-symmetric-block-toeplitz/compound-symmetric.html" class="no-external">Block-Level LKJ Priors for Structured Correlation Matrices</a>
+<a href="./posts/post-5-compound-symmetric-block-toeplitz/compound-symmetric.html" class="no-external-icon">Block-Level LKJ Priors for Structured Correlation Matrices</a>
 </h3>
-<div class="listing-subtitle">
-<a href="./posts/post-5-compound-symmetric-block-toeplitz/compound-symmetric.html" class="no-external"></a>
-</div>
 <div class="listing-categories">
 
 <div class="listing-category" onclick="window.quartoListingCategory('c3Rhbg=='); return false;">stan</div>
@@ -339,12 +367,14 @@ Sean Pinkney
 <div class="listing-category" onclick="window.quartoListingCategory('Y29ycmVsYXRpb24='); return false;">correlation</div>
 
 </div>
-<div class="delink listing-description"><a href="./posts/post-5-compound-symmetric-block-toeplitz/compound-symmetric.html" class="no-external">
+<div class="listing-description">
+<a href="./posts/post-5-compound-symmetric-block-toeplitz/compound-symmetric.html" class="no-external-icon">
 The LKJ distribution <span class="citation" data-cites="lewandowski2009">(Lewandowski et al. 2009)</span> is the default prior for correlation matrices in Stan <span class="citation" data-cites="carpenter2017">(Carpenter et al. 2017)</span>. For a <span class="math inline">\(P \times P\)</span> correlation matrix <span class="math inline">\(R\)</span>…<span class="math display"></span><span class="math inline"></span><span class="math inline"></span>
-</a></div>
+</a>
+</div>
 </div>
 <div class="metadata">
-<a href="./posts/post-5-compound-symmetric-block-toeplitz/compound-symmetric.html" class="no-external">
+<a href="./posts/post-5-compound-symmetric-block-toeplitz/compound-symmetric.html" class="no-external-icon">
 <div class="listing-date">
 Mar 31, 2026
 </div>
@@ -354,18 +384,18 @@ Sean Pinkney
 </a>
 </div>
 </div>
-<div class="quarto-post image-right" data-index="3" data-categories="c3RhbiUyQ21vZGVs" data-listing-date-sort="1772236800000" data-listing-file-modified-sort="1786397343990" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="28" data-listing-word-count-sort="5584">
-<div class="thumbnail"><a href="./posts/post-4-poincare-lca/poincare-lca.html" class="no-external">
+<div class="quarto-post image-right" data-index="4" data-categories="c3RhbiUyQ21vZGVs" data-listing-date-sort="1772236800000" data-listing-file-modified-sort="1795950012245" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="28" data-listing-word-count-sort="5584">
+<div class="thumbnail"><a href="./posts/post-4-poincare-lca/poincare-lca.html" class="no-external-icon">
 
 <p class="card-img-top"><img loading='lazy' src="posts/post-4-poincare-lca/poincare-lca_files/figure-html/fig-disk-output-1.png"  class="thumbnail-image card-img"/></p>
 
 </a></div>
 <div class="body">
 <h3 class="no-anchor listing-title">
-<a href="./posts/post-4-poincare-lca/poincare-lca.html" class="no-external">Latent Class Analysis on a Restricted Poincaré Disk</a>
+<a href="./posts/post-4-poincare-lca/poincare-lca.html" class="no-external-icon">Latent Class Analysis on a Restricted Poincaré Disk</a>
 </h3>
 <div class="listing-subtitle">
-<a href="./posts/post-4-poincare-lca/poincare-lca.html" class="no-external">Geometry-Based Identification with BLAS-Accelerated Likelihood</a>
+<a href="./posts/post-4-poincare-lca/poincare-lca.html" class="no-external-icon">Geometry-Based Identification with BLAS-Accelerated Likelihood</a>
 </div>
 <div class="listing-categories">
 
@@ -374,12 +404,14 @@ Sean Pinkney
 <div class="listing-category" onclick="window.quartoListingCategory('bW9kZWw='); return false;">model</div>
 
 </div>
-<div class="delink listing-description"><a href="./posts/post-4-poincare-lca/poincare-lca.html" class="no-external">
+<div class="listing-description">
+<a href="./posts/post-4-poincare-lca/poincare-lca.html" class="no-external-icon">
 This post fits a 3-class latent class model where each class is a point on a restricted Poincare disk. The geometry gives a direct interpretation of class differences, and…
-</a></div>
+</a>
+</div>
 </div>
 <div class="metadata">
-<a href="./posts/post-4-poincare-lca/poincare-lca.html" class="no-external">
+<a href="./posts/post-4-poincare-lca/poincare-lca.html" class="no-external-icon">
 <div class="listing-date">
 Feb 28, 2026
 </div>
@@ -389,19 +421,16 @@ Sean Pinkney
 </a>
 </div>
 </div>
-<div class="quarto-post image-right" data-index="4" data-categories="c3RhbiUyQ3BhcmFtZXRlcml6YXRpb25z" data-listing-date-sort="1768435200000" data-listing-file-modified-sort="1786397343963" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="7" data-listing-word-count-sort="1323">
-<div class="thumbnail"><a href="./posts/post-3-better-unit-vector/a-better-unit-vector.html" class="no-external">
+<div class="quarto-post image-right" data-index="5" data-categories="c3RhbiUyQ3BhcmFtZXRlcml6YXRpb25z" data-listing-date-sort="1768435200000" data-listing-file-modified-sort="1795950012225" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="7" data-listing-word-count-sort="1323">
+<div class="thumbnail"><a href="./posts/post-3-better-unit-vector/a-better-unit-vector.html" class="no-external-icon">
 
 <p class="card-img-top"><img loading='lazy' src="posts/post-3-better-unit-vector/a-better-unit-vector_files/figure-html/uniformity-plot-1.png"  class="thumbnail-image card-img"/></p>
 
 </a></div>
 <div class="body">
 <h3 class="no-anchor listing-title">
-<a href="./posts/post-3-better-unit-vector/a-better-unit-vector.html" class="no-external">The Hyper-Tanh Peel: A Novel Parameterization for Unit Vectors</a>
+<a href="./posts/post-3-better-unit-vector/a-better-unit-vector.html" class="no-external-icon">The Hyper-Tanh Peel: A Novel Parameterization for Unit Vectors</a>
 </h3>
-<div class="listing-subtitle">
-<a href="./posts/post-3-better-unit-vector/a-better-unit-vector.html" class="no-external"></a>
-</div>
 <div class="listing-categories">
 
 <div class="listing-category" onclick="window.quartoListingCategory('c3Rhbg=='); return false;">stan</div>
@@ -409,12 +438,14 @@ Sean Pinkney
 <div class="listing-category" onclick="window.quartoListingCategory('cGFyYW1ldGVyaXphdGlvbnM='); return false;">parameterizations</div>
 
 </div>
-<div class="delink listing-description"><a href="./posts/post-3-better-unit-vector/a-better-unit-vector.html" class="no-external">
+<div class="listing-description">
+<a href="./posts/post-3-better-unit-vector/a-better-unit-vector.html" class="no-external-icon">
 Parameterizing unit vectors (points on a hypersphere <span class="math inline">\(S^{K-1}\)</span>) in Bayesian models presents unique challenges.
-</a></div>
+</a>
+</div>
 </div>
 <div class="metadata">
-<a href="./posts/post-3-better-unit-vector/a-better-unit-vector.html" class="no-external">
+<a href="./posts/post-3-better-unit-vector/a-better-unit-vector.html" class="no-external-icon">
 <div class="listing-date">
 Jan 15, 2026
 </div>
@@ -424,19 +455,16 @@ Sean Pinkney
 </a>
 </div>
 </div>
-<div class="quarto-post image-right" data-index="5" data-categories="c3RhbiUyQ3F1YW50aWxl" data-listing-date-sort="1666483200000" data-listing-file-modified-sort="1786397343963" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="7" data-listing-word-count-sort="1340">
-<div class="thumbnail"><a href="./posts/post-2-quantile-reg-series/post-2-quantile-reg-part-III/quantile-reg-part-III.html" class="no-external">
+<div class="quarto-post image-right" data-index="6" data-categories="c3RhbiUyQ3F1YW50aWxl" data-listing-date-sort="1666483200000" data-listing-file-modified-sort="1795950012224" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="7" data-listing-word-count-sort="1340">
+<div class="thumbnail"><a href="./posts/post-2-quantile-reg-series/post-2-quantile-reg-part-III/quantile-reg-part-III.html" class="no-external-icon" aria-hidden="true" tabindex="-1">
 
 <div class="listing-item-img-placeholder card-img-top" >&nbsp;</div>
 
 </a></div>
 <div class="body">
 <h3 class="no-anchor listing-title">
-<a href="./posts/post-2-quantile-reg-series/post-2-quantile-reg-part-III/quantile-reg-part-III.html" class="no-external">Quantile Regressions in Stan: Part III</a>
+<a href="./posts/post-2-quantile-reg-series/post-2-quantile-reg-part-III/quantile-reg-part-III.html" class="no-external-icon">Quantile Regressions in Stan: Part III</a>
 </h3>
-<div class="listing-subtitle">
-<a href="./posts/post-2-quantile-reg-series/post-2-quantile-reg-part-III/quantile-reg-part-III.html" class="no-external"></a>
-</div>
 <div class="listing-categories">
 
 <div class="listing-category" onclick="window.quartoListingCategory('c3Rhbg=='); return false;">stan</div>
@@ -444,12 +472,14 @@ Sean Pinkney
 <div class="listing-category" onclick="window.quartoListingCategory('cXVhbnRpbGU='); return false;">quantile</div>
 
 </div>
-<div class="delink listing-description"><a href="./posts/post-2-quantile-reg-series/post-2-quantile-reg-part-III/quantile-reg-part-III.html" class="no-external">
+<div class="listing-description">
+<a href="./posts/post-2-quantile-reg-series/post-2-quantile-reg-part-III/quantile-reg-part-III.html" class="no-external-icon">
 This is part III of the quantile regression series. Part I and part II show the Bayesian quantile regression using the asymmetric Laplace distribution, augmented scheme, and…<span class="citation" data-cites="score"></span>
-</a></div>
+</a>
+</div>
 </div>
 <div class="metadata">
-<a href="./posts/post-2-quantile-reg-series/post-2-quantile-reg-part-III/quantile-reg-part-III.html" class="no-external">
+<a href="./posts/post-2-quantile-reg-series/post-2-quantile-reg-part-III/quantile-reg-part-III.html" class="no-external-icon">
 <div class="listing-date">
 Oct 23, 2022
 </div>
@@ -459,19 +489,16 @@ Sean Pinkney
 </a>
 </div>
 </div>
-<div class="quarto-post image-right" data-index="6" data-categories="c3RhbiUyQ3F1YW50aWxl" data-listing-date-sort="1666051200000" data-listing-file-modified-sort="1786397343961" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="13" data-listing-word-count-sort="2462">
-<div class="thumbnail"><a href="./posts/post-2-quantile-reg-series/post-2-quantile-reg-part-II/quantile-reg-part-II.html" class="no-external">
+<div class="quarto-post image-right" data-index="7" data-categories="c3RhbiUyQ3F1YW50aWxl" data-listing-date-sort="1666051200000" data-listing-file-modified-sort="1795950012223" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="13" data-listing-word-count-sort="2462">
+<div class="thumbnail"><a href="./posts/post-2-quantile-reg-series/post-2-quantile-reg-part-II/quantile-reg-part-II.html" class="no-external-icon" aria-hidden="true" tabindex="-1">
 
 <div class="listing-item-img-placeholder card-img-top" >&nbsp;</div>
 
 </a></div>
 <div class="body">
 <h3 class="no-anchor listing-title">
-<a href="./posts/post-2-quantile-reg-series/post-2-quantile-reg-part-II/quantile-reg-part-II.html" class="no-external">Quantile Regressions in Stan: Part II</a>
+<a href="./posts/post-2-quantile-reg-series/post-2-quantile-reg-part-II/quantile-reg-part-II.html" class="no-external-icon">Quantile Regressions in Stan: Part II</a>
 </h3>
-<div class="listing-subtitle">
-<a href="./posts/post-2-quantile-reg-series/post-2-quantile-reg-part-II/quantile-reg-part-II.html" class="no-external"></a>
-</div>
 <div class="listing-categories">
 
 <div class="listing-category" onclick="window.quartoListingCategory('c3Rhbg=='); return false;">stan</div>
@@ -479,12 +506,14 @@ Sean Pinkney
 <div class="listing-category" onclick="window.quartoListingCategory('cXVhbnRpbGU='); return false;">quantile</div>
 
 </div>
-<div class="delink listing-description"><a href="./posts/post-2-quantile-reg-series/post-2-quantile-reg-part-II/quantile-reg-part-II.html" class="no-external">
+<div class="listing-description">
+<a href="./posts/post-2-quantile-reg-series/post-2-quantile-reg-part-II/quantile-reg-part-II.html" class="no-external-icon">
 Part I showed the basic Bayesian quantile regression using the asymmetric Laplace distribution and augmented scheme. In this post I’m going to show an approximate…<span class="citation" data-cites="score"></span>
-</a></div>
+</a>
+</div>
 </div>
 <div class="metadata">
-<a href="./posts/post-2-quantile-reg-series/post-2-quantile-reg-part-II/quantile-reg-part-II.html" class="no-external">
+<a href="./posts/post-2-quantile-reg-series/post-2-quantile-reg-part-II/quantile-reg-part-II.html" class="no-external-icon">
 <div class="listing-date">
 Oct 18, 2022
 </div>
@@ -494,19 +523,16 @@ Sean Pinkney
 </a>
 </div>
 </div>
-<div class="quarto-post image-right" data-index="7" data-categories="c3RhbiUyQ3F1YW50aWxl" data-listing-date-sort="1665792000000" data-listing-file-modified-sort="1786397343950" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="8" data-listing-word-count-sort="1558">
-<div class="thumbnail"><a href="./posts/post-2-quantile-reg-series/post-2-quantile-reg-part-I/quantile-reg.html" class="no-external">
+<div class="quarto-post image-right" data-index="8" data-categories="c3RhbiUyQ3F1YW50aWxl" data-listing-date-sort="1665792000000" data-listing-file-modified-sort="1795950012215" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="8" data-listing-word-count-sort="1558">
+<div class="thumbnail"><a href="./posts/post-2-quantile-reg-series/post-2-quantile-reg-part-I/quantile-reg.html" class="no-external-icon">
 
 <p class="card-img-top"><img loading='lazy' src="posts/post-2-quantile-reg-series/post-2-quantile-reg-part-I/quantile-reg_files/figure-html/unnamed-chunk-8-1.png"  class="thumbnail-image card-img"/></p>
 
 </a></div>
 <div class="body">
 <h3 class="no-anchor listing-title">
-<a href="./posts/post-2-quantile-reg-series/post-2-quantile-reg-part-I/quantile-reg.html" class="no-external">Quantile Regressions in Stan: Part I</a>
+<a href="./posts/post-2-quantile-reg-series/post-2-quantile-reg-part-I/quantile-reg.html" class="no-external-icon">Quantile Regressions in Stan: Part I</a>
 </h3>
-<div class="listing-subtitle">
-<a href="./posts/post-2-quantile-reg-series/post-2-quantile-reg-part-I/quantile-reg.html" class="no-external"></a>
-</div>
 <div class="listing-categories">
 
 <div class="listing-category" onclick="window.quartoListingCategory('c3Rhbg=='); return false;">stan</div>
@@ -514,12 +540,14 @@ Sean Pinkney
 <div class="listing-category" onclick="window.quartoListingCategory('cXVhbnRpbGU='); return false;">quantile</div>
 
 </div>
-<div class="delink listing-description"><a href="./posts/post-2-quantile-reg-series/post-2-quantile-reg-part-I/quantile-reg.html" class="no-external">
+<div class="listing-description">
+<a href="./posts/post-2-quantile-reg-series/post-2-quantile-reg-part-I/quantile-reg.html" class="no-external-icon">
 Quantile regressions are relatively new in the Bayesian literature first appearing in <span class="citation" data-cites="yu">Yu and Moyeed (2001)</span> who described an asymmetric Laplace distribution to estimate the…
-</a></div>
+</a>
+</div>
 </div>
 <div class="metadata">
-<a href="./posts/post-2-quantile-reg-series/post-2-quantile-reg-part-I/quantile-reg.html" class="no-external">
+<a href="./posts/post-2-quantile-reg-series/post-2-quantile-reg-part-I/quantile-reg.html" class="no-external-icon">
 <div class="listing-date">
 Oct 15, 2022
 </div>
@@ -529,19 +557,16 @@ Sean Pinkney
 </a>
 </div>
 </div>
-<div class="quarto-post image-right" data-index="8" data-categories="c3RhbiUyQ3F1YW50aWxl" data-listing-date-sort="1665705600000" data-listing-file-modified-sort="1786397343365" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="10" data-listing-word-count-sort="1883">
-<div class="thumbnail"><a href="./posts/post-1-vasciek/vasciek_post.html" class="no-external">
+<div class="quarto-post image-right" data-index="9" data-categories="c3RhbiUyQ3F1YW50aWxl" data-listing-date-sort="1665705600000" data-listing-file-modified-sort="1795950011778" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="10" data-listing-word-count-sort="1883">
+<div class="thumbnail"><a href="./posts/post-1-vasciek/vasciek_post.html" class="no-external-icon">
 
 <p class="card-img-top"><img loading='lazy' src="posts/post-1-vasciek/vasciek_post_files/figure-html/unnamed-chunk-6-1.png"  class="thumbnail-image card-img"/></p>
 
 </a></div>
 <div class="body">
 <h3 class="no-anchor listing-title">
-<a href="./posts/post-1-vasciek/vasciek_post.html" class="no-external">Vasicek Quantile Regression in Stan</a>
+<a href="./posts/post-1-vasciek/vasciek_post.html" class="no-external-icon">Vasicek Quantile Regression in Stan</a>
 </h3>
-<div class="listing-subtitle">
-<a href="./posts/post-1-vasciek/vasciek_post.html" class="no-external"></a>
-</div>
 <div class="listing-categories">
 
 <div class="listing-category" onclick="window.quartoListingCategory('c3Rhbg=='); return false;">stan</div>
@@ -549,12 +574,14 @@ Sean Pinkney
 <div class="listing-category" onclick="window.quartoListingCategory('cXVhbnRpbGU='); return false;">quantile</div>
 
 </div>
-<div class="delink listing-description"><a href="./posts/post-1-vasciek/vasciek_post.html" class="no-external">
+<div class="listing-description">
+<a href="./posts/post-1-vasciek/vasciek_post.html" class="no-external-icon">
 In this post I’ll show a way to do quantile regression on a bounded unit interval. The Vasicek distribution is an alternative distribution for beta regressions and is…<span class="citation" data-cites="vasicek"></span>
-</a></div>
+</a>
+</div>
 </div>
 <div class="metadata">
-<a href="./posts/post-1-vasciek/vasciek_post.html" class="no-external">
+<a href="./posts/post-1-vasciek/vasciek_post.html" class="no-external-icon">
 <div class="listing-date">
 Oct 14, 2022
 </div>
@@ -646,7 +673,8 @@ Sean Pinkney
           return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
       }
       // Inspect non-navigation links and adorn them if external
-     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
       for (var i=0; i<links.length; i++) {
         const link = links[i];
         if (!isInternal(link.href)) {
@@ -655,8 +683,69 @@ Sean Pinkney
           if (link.dataset.originalHref !== undefined) {
             link.href = link.dataset.originalHref;
           }
+          if (!link.classList.contains('no-external-icon')) {
+          }
         }
       }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
     function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
       const config = {
         allowHTML: true,
@@ -670,6 +759,7 @@ Sean Pinkney
         interactiveBorder: 10,
         theme: 'quarto',
         placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
       };
       if (contentFn) {
         config.content = contentFn;
@@ -832,44 +922,54 @@ Sean Pinkney
           const lineIds = lines.map((line) => {
             return targetCell + "-" + line;
           })
-          let top = null;
-          let height = null;
-          let parent = null;
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
           if (lineIds.length > 0) {
-              //compute the position of the single el (top and bottom and make a div)
-              const el = window.document.getElementById(lineIds[0]);
-              top = el.offsetTop;
-              height = el.offsetHeight;
-              parent = el.parentElement.parentElement;
-            if (lineIds.length > 1) {
-              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
-              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
-              height = bottom - top;
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
             }
-            if (top !== null && height !== null && parent !== null) {
-              // cook up a div (if necessary) and position it 
-              let div = window.document.getElementById("code-annotation-line-highlight");
-              if (div === null) {
-                div = window.document.createElement("div");
-                div.setAttribute("id", "code-annotation-line-highlight");
-                div.style.position = 'absolute';
-                parent.appendChild(div);
-              }
-              div.style.top = top - 2 + "px";
-              div.style.height = height + 4 + "px";
-              div.style.left = 0;
-              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
-              if (gutterDiv === null) {
-                gutterDiv = window.document.createElement("div");
-                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
-                gutterDiv.style.position = 'absolute';
-                const codeCell = window.document.getElementById(targetCell);
-                const gutter = codeCell.querySelector('.code-annotation-gutter');
-                gutter.appendChild(gutterDiv);
-              }
-              gutterDiv.style.top = top - 2 + "px";
-              gutterDiv.style.height = height + 4 + "px";
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
             }
+            placeBand(gutterDiv, el, lastEl);
             selectedAnnoteEl = annoteEl;
           }
         };
@@ -967,6 +1067,9 @@ Sean Pinkney
       }
     }
   });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
   </script>
 </div> <!-- /content -->
 <script>
