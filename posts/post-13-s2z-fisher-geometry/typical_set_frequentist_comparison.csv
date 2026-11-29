@@ -1,0 +1,5 @@
+"case","freq_software","freq_estimate","bayes_software","bayes_typical_set"
+"Eight_Schools_Standard","stats::optimize REML/MLE","tau_MLE=0.000, tau_REML=0.000; q1_EB=7.69 [0.99, 14.38]","CmdStan 2.40.0 (S2Z, 0 divergences)","E[tau]=3.60, log-tau mode=3.78, 90%=[0.24, 9.84]; q1=6.12 [-1.55, 15.82]"
+"Mixed_Counts_J9_tau050","lme4::lmer 2.0.6 (ML & REML)","tau_ML=0.000 (singular), tau_REML=0.374 [0.000, 1.186]; g5_EB=2.62 [1.69, 3.54]","CmdStan 2.40.0 (S2Z, 0 divergences)","E[tau]=1.26, 90%=[0.10, 3.42]; g5=2.45 [-0.64, 5.14]"
+"Varying_Slopes_J10_seed1002","lme4::lmer 2.0.6 (REML)","singular (46/100 reps); sd_slp=0.432, rho_REML=-1.000 (true -0.50)","CmdStan 2.40.0 (S2Z, 0 divergences)","E[tau_slp]=0.44, E[rho]=-0.32, 90% rho=[-0.87, 0.43]"
+"Binary_GLM_J100_seed4001","lme4::glmer 2.0.6 (nAGQ=1 Laplace)","tau_Laplace=0.822 vs tau_AGHQ25=0.916 (Laplace < AGHQ in 28/30 reps)","CmdStan 2.40.0 (S2Z, 0 divergences)","E[tau]=0.929, 90%=[0.295, 1.513]"

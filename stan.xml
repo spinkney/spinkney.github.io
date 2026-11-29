@@ -373,6 +373,8 @@
       <item>simplex_jacobian</item>
       <item>stochastic_column_jacobian</item>
       <item>stochastic_row_jacobian</item>
+      <item>sum_to_zero_constrain</item>
+      <item>sum_to_zero_unconstrain</item>
       <item>sum_to_zero_jacobian</item>
       <item>unit_vectors_jacobian</item>
       <item>upper_bound_jacobian</item>
