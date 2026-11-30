@@ -1,0 +1,89 @@
+---
+title: "RSS Feed"
+comments: false
+page-layout: article
+title-block-banner: true
+listing:
+  id: recent-posts
+  contents: posts/**/*.qmd
+  sort: "date desc"
+  type: default
+  max-items: 5
+  categories: false
+  sort-ui: false
+  filter-ui: false
+  fields: [date, title, reading-time, description]
+format:
+  html:
+    include-in-header:
+      - text: |
+          <link rel="alternate" type="application/rss+xml" title="Pinkney's Sufficient Stats" href="index.xml">
+          <style>
+            .rss-subscribe-box {
+              display: flex;
+              flex-wrap: wrap;
+              gap: 0.5rem;
+              align-items: center;
+              margin: 1rem 0 0.75rem 0;
+            }
+            .rss-url-input {
+              flex: 1 1 20rem;
+              font-family: var(--bs-font-monospace, monospace);
+              font-size: 0.95rem;
+            }
+          </style>
+---
+
+Paste this URL into your feed reader (such as NetNewsWire, Feedly, Inoreader, or Feedbin) to subscribe to new posts:
+
+```{=html}
+<div class="rss-subscribe-box">
+  <input
+    id="rss-feed-url"
+    type="text"
+    class="form-control rss-url-input"
+    value="https://spinkney.github.io/index.xml"
+    readonly
+    aria-label="RSS feed URL"
+    onclick="this.select();"
+  >
+  <button
+    id="copy-rss-btn"
+    type="button"
+    class="btn btn-primary"
+    onclick="copyRssUrl()"
+  >
+    <i class="bi bi-clipboard" aria-hidden="true"></i> Copy URL
+  </button>
+  <a href="index.xml" class="btn btn-outline-secondary" data-external="1">
+    Raw XML
+  </a>
+</div>
+<script>
+function copyRssUrl() {
+  const input = document.getElementById('rss-feed-url');
+  const btn = document.getElementById('copy-rss-btn');
+  const url = input.value;
+  const showCopied = function() {
+    btn.innerHTML = '<i class="bi bi-check2" aria-hidden="true"></i> Copied';
+    setTimeout(function() {
+      btn.innerHTML = '<i class="bi bi-clipboard" aria-hidden="true"></i> Copy URL';
+    }, 2000);
+  };
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(url).then(showCopied);
+  } else {
+    input.select();
+    document.execCommand('copy');
+    showCopied();
+  }
+}
+</script>
+```
+
+## Recent Posts
+
+::: {#recent-posts}
+:::
+
+[Browse all posts](index.qmd)
