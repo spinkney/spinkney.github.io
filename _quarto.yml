@@ -27,7 +27,8 @@ website:
       - icon: linkedin
         href: https://www.linkedin.com/in/sean-pinkney123/
       - icon: rss
-        href: index.xml
+        href: rss.html
+        aria-label: RSS Feed
 format:
   html:
     theme: [litera, styles.scss]
