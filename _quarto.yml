@@ -7,6 +7,7 @@ execute:
 
 website:
   title: "Pinkney's Sufficient Stats"
+  site-url: "https://spinkney.github.io/"
   comments:
     giscus:
       repo: spinkney/spinkney.github.io
@@ -25,6 +26,8 @@ website:
         href: https://github.com/spinkney
       - icon: linkedin
         href: https://www.linkedin.com/in/sean-pinkney123/
+      - icon: rss
+        href: index.xml
 format:
   html:
     theme: [litera, styles.scss]
