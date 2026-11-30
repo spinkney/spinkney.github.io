@@ -1,5 +1,13 @@
 [
   {
+    "listing": "/quantile-reg-series.html",
+    "items": [
+      "/posts/post-2-quantile-reg-series/post-2-quantile-reg-part-III/quantile-reg-part-III.html",
+      "/posts/post-2-quantile-reg-series/post-2-quantile-reg-part-II/quantile-reg-part-II.html",
+      "/posts/post-2-quantile-reg-series/post-2-quantile-reg-part-I/quantile-reg.html"
+    ]
+  },
+  {
     "listing": "/index.html",
     "items": [
       "/posts/post-13-s2z-fisher-geometry/s2z-fisher-geometry.html",
@@ -15,11 +23,18 @@
     ]
   },
   {
-    "listing": "/quantile-reg-series.html",
+    "listing": "/rss.html",
     "items": [
+      "/posts/post-13-s2z-fisher-geometry/s2z-fisher-geometry.html",
+      "/posts/post-12-corr-bounds/corr-bounds.html",
+      "/posts/post-11-corr-zeros-bakeoff/corr-zeros-bakeoff.html",
+      "/posts/post-5-compound-symmetric-block-toeplitz/compound-symmetric.html",
+      "/posts/post-4-poincare-lca/poincare-lca.html",
+      "/posts/post-3-better-unit-vector/a-better-unit-vector.html",
       "/posts/post-2-quantile-reg-series/post-2-quantile-reg-part-III/quantile-reg-part-III.html",
       "/posts/post-2-quantile-reg-series/post-2-quantile-reg-part-II/quantile-reg-part-II.html",
-      "/posts/post-2-quantile-reg-series/post-2-quantile-reg-part-I/quantile-reg.html"
+      "/posts/post-2-quantile-reg-series/post-2-quantile-reg-part-I/quantile-reg.html",
+      "/posts/post-1-vasciek/vasciek_post.html"
     ]
   }
 ]
