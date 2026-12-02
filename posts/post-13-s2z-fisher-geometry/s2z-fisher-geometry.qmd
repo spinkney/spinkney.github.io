@@ -98,17 +98,17 @@ In this post I examine what this frequentist to Bayesian bridge does to the Fish
 
 If the design is balanced we get Cox-Reid parameter orthogonality. If the design is unbalanced we get extra Fisher Information in all directions. If group sample sizes are equal, then with any scale of prior variance the location precision matrix will be diagonalized. If the design is unbalanced and we have many group factors, S2Z still increases the effective population Fisher Information according to the Loewner ordering [@loewner1934], where the precision along all linear combinations of population parameters is equal to or greater for model 1 than for model 2 (Section 3.2). One edge case is when group $\alpha$ is completely specified by prior information and group data is sparse and unbalanced (Section 2).
 
-The model can be extended to include correlated slopes and crossed factors with group-level variances. Section 3 expands the model to each of these, providing examples and standard Stan implementations based on sum_to_zero_constrain().
+The model can be extended to include correlated slopes and crossed factors with group-level variances. Section 3 expands the model to each of these, providing examples and standard Stan implementations based on `sum_to_zero_constrain()`.
 
 Group-varying standard deviations introduce correlation of the order $O(J^{-1})$ between $(\theta, h)$ in the prior. When standard deviations are equal, they can be diagonalized using Louis's identity. If $a_j \sim \mathcal{N}(0, s_j^2)$, we can complete the square of $\bar{a}$ to get a prior with heterogeneous cross term and apply Louis's missing information identity [@louis1982] (as described in section 3.4) to obtain $\mathcal{I}_{\theta,h}(\ell) = 2I_J - 4\operatorname{diag}(\boldsymbol{\pi}) + 2\boldsymbol{\pi}\boldsymbol{\pi}^\top$.
 
-Using the eight schools example, we see that of the six different parameterizations, zero sum basis, integration of $\mu$, physical contrasts, and partial centering are used to different degrees of effectiveness depending on the dataset. In section 4 I derive the Fisher matrices for all six parameterizations. From this we see why with equal group standard errors centered_s2z maintains the equicorrelated structure while with physical S2Z (scaled_s2z) the correlation is broken. In section 4.3 I demonstrate how with groups of unequal sample sizes we can use sum_to_zero_constrain() and weight the components using frequentist Fisher-reliability weights.
+Using the eight schools example, we see that of the six different parameterizations, zero sum basis, integration of $\mu$, physical contrasts, and partial centering are used to different degrees of effectiveness depending on the dataset. In section 4 I derive the Fisher matrices for all six parameterizations. From this we see why with equal group standard errors `centered_s2z` maintains the equicorrelated structure while with physical S2Z (`scaled_s2z`) the correlation is broken. In section 4.3 I demonstrate how with groups of unequal sample sizes we can use `sum_to_zero_constrain()` and weight the components using frequentist Fisher-reliability weights.
 
 All 55 results on linear algebra, Fisher information, Louis missing-information, and partial-centering in sections 2 to 4 have been verified in Lean 4 (`v4.34.0` with Mathlib `v4.34.0`). The second derivatives computed using the analytic expressions derived here are identical to the numerical ones in R to 8 decimal places.
 
 ## 2. Two Groups, One Ridge, and the Dogmatic-Prior Boundary
 
-To see the fundamental geometry, consider a model with $J = 2$ and unit residual variance ($\sigma_y = 1$). Suppose sample size of group $j$ is $n_j$ ($N = n_1 + n_2$). The mean of sample $j$ is $\bar{y}_j \sim \mathcal{N}(q_j, n_j^{-1})$ with Fisher weight $n_j$. With physical coordinates (scaled_conv), we have $q_j = \alpha + a_j$ with priors $\alpha \sim \mathcal{N}(0, s_\alpha^2)$ and $a_j \sim \mathcal{N}(0, \tau^2)$. In the physical S2Z representation (scaled_s2z), applying sum_to_zero_constrain(\[h_1\]) on $[h_1]$ gives $\frac{1}{\sqrt{2}}(h_1, -h_1)^\top$. Thus we have $q_1 = \theta + h_1 / \sqrt{2}$ and $q_2 = \theta - h_1 / \sqrt{2}$ with priors $\theta \sim \mathcal{N}(0, s_\alpha^2 + \tau^2 / 2)$ and $h_1 \sim \mathcal{N}(0, \tau^2)$.
+To see the fundamental geometry, consider a model with $J = 2$ and unit residual variance ($\sigma_y = 1$). Suppose sample size of group $j$ is $n_j$ ($N = n_1 + n_2$). The mean of sample $j$ is $\bar{y}_j \sim \mathcal{N}(q_j, n_j^{-1})$ with Fisher weight $n_j$. With physical coordinates (`scaled_conv`), we have $q_j = \alpha + a_j$ with priors $\alpha \sim \mathcal{N}(0, s_\alpha^2)$ and $a_j \sim \mathcal{N}(0, \tau^2)$. In the physical S2Z representation (`scaled_s2z`), applying `sum_to_zero_constrain([h_1])` on $[h_1]$ gives $\frac{1}{\sqrt{2}}(h_1, -h_1)^\top$. Thus we have $q_1 = \theta + h_1 / \sqrt{2}$ and $q_2 = \theta - h_1 / \sqrt{2}$ with priors $\theta \sim \mathcal{N}(0, s_\alpha^2 + \tau^2 / 2)$ and $h_1 \sim \mathcal{N}(0, \tau^2)$.
 
 Conditional on $\tau$, the two posterior precision matrices are
 
@@ -216,9 +216,9 @@ $$
   + c_{b,j} \tilde{x}_i + c_{b,j}\bar{x}.
 $$
 
-If the random slope is also applied to centered values $\tilde{x}_i$, then the matching matrix is the identity (\$H_x = I_2\$). If the random slope is applied to raw values $x_i$ and the fixed design is centered, then the matching matrix is $H_x = \begin{pmatrix} 1 & \bar{x} \\ 0 & 1 \end{pmatrix}$. This satisfies $\begin{pmatrix} 1 & \tilde{x}_i \end{pmatrix} H_x = \begin{pmatrix} 1 & x_i \end{pmatrix}$ for each observation. Then, we can define $\theta = \beta_c + H_x \bar{u} \sim \mathcal{N}_2(\beta_0, V_0 + J^{-1} H_x \Sigma H_x^\top)$.
+If the random slope is also applied to centered values $\tilde{x}_i$, then the matching matrix is the identity ($H_x = I_2$). If the random slope is applied to raw values $x_i$ and the fixed design is centered, then the matching matrix is $H_x = \begin{pmatrix} 1 & \bar{x} \\ 0 & 1 \end{pmatrix}$. This satisfies $\begin{pmatrix} 1 & \tilde{x}_i \end{pmatrix} H_x = \begin{pmatrix} 1 & x_i \end{pmatrix}$ for each observation. Then, we can define $\theta = \beta_c + H_x \bar{u} \sim \mathcal{N}_2(\beta_0, V_0 + J^{-1} H_x \Sigma H_x^\top)$.
 
-To obtain \$J\$ zero-sum pairs $C = [c_1, \dots, c_J] \in \mathbb{R}^{2 \times J}$ of the physical scale parameter, while maintaining standard normal priors on other parameters, we create the matrix `matrix[2, J - 1] h_raw` and apply sum_to_zero_constrain() on each of its rows. Since $C = h_{\mathrm{raw}} H^\top$ and $H^\top H = I_{J-1}$, whitening the parameters $C$ is equivalent to whitening the parameter $h_{\mathrm{raw}}$.
+To obtain $J$ zero-sum pairs $C = [c_1, \dots, c_J] \in \mathbb{R}^{2 \times J}$ of the physical scale parameter, while maintaining standard normal priors on other parameters, we create the matrix `matrix[2, J - 1] h_raw` and apply `sum_to_zero_constrain()` on each of its rows. Since $C = h_{\mathrm{raw}} H^\top$ and $H^\top H = I_{J-1}$, whitening the parameters $C$ is equivalent to whitening the parameter $h_{\mathrm{raw}}$.
 
 $$
 \|L_\Sigma^{-1} C\|_F^2
@@ -226,7 +226,7 @@ $$
 = \|L_\Sigma^{-1} h_{\mathrm{raw}}\|_F^2.
 $$
 
-We may therefore simplify the calculation by using $L_\Sigma$ with only $J - 1$ columns and use the function std_normal() with $2(J - 1)$ parameters:
+We may therefore simplify the calculation by using $L_\Sigma$ with only $J - 1$ columns and use the function `std_normal()` with $2(J - 1)$ parameters:
 
 ``` stan
 transformed parameters {
@@ -316,7 +316,7 @@ generated quantities {
 }
 ```
 
-In more general multi-factor models, let $q$ be the number of fixed regression parameters, such as in (1 + x \| g_1) + (1 \| g_2). The joint precision matrix of fixed parameters and random effects can be partitioned as $\begin{pmatrix} A & B \\ B^\top & D \end{pmatrix}$. The marginal precision matrix of fixed effects is then given by the Schur complement of $D$, $\mathcal{I}_{\mathrm{eff}} = A - B D^{-1} B^\top$, where $A$ is the precision matrix of the fixed effects if the random effects were known, and $B D^{-1} B^\top$ is the precision matrix of the random effects.
+In more general multi-factor models, let $q$ be the number of fixed regression parameters, such as in `(1 + x | g_1) + (1 | g_2)`. The joint precision matrix of fixed parameters and random effects can be partitioned as $\begin{pmatrix} A & B \\ B^\top & D \end{pmatrix}$. The marginal precision matrix of fixed effects is then given by the Schur complement of $D$, $\mathcal{I}_{\mathrm{eff}} = A - B D^{-1} B^\top$, where $A$ is the precision matrix of the fixed effects if the random effects were known, and $B D^{-1} B^\top$ is the precision matrix of the random effects.
 
 To evaluate $M_1$ and $M_2$, both $q \times q$ information matrices, we use the Loewner order (defined by @loewner1934). $M_1 \succeq M_2$ is defined as $M_1 - M_2$ being positive semidefinite, i.e., all eigenvalues of $M_1 - M_2$ being non-negative. This is equivalent to saying $v^\top M_1 v \ge v^\top M_2 v$ for any contrast vector $v \in \mathbb{R}^q$. Information measure comparisons based on the trace or determinant require a comparison of the volume or total amount of information. With Loewner dominance we can make such statements on each linear combination of the parameters. If $M_1, M_2 \succ 0$ represent precision matrices, then $M_1 \succeq M_2$ implies $M_1^{-1} \preceq M_2^{-1}$. Thus the variance of $v^\top \theta$ decreases or remains the same, and the credible ellipsoid of $M_1$ is contained in the credible ellipsoid of $M_2$.
 
@@ -434,7 +434,7 @@ Instead of coupling $\alpha$ to all $J$ group effects through a high-precision d
 
 Suppose the groups have different variance $\tau^2$. Two alternative priors are commonly used to assign the variance of each group $j$, say $a_j \mid s_j \sim \mathcal{N}(0, s_j^2)$:
 
-- **Heavy-tailed Student-**$t_\nu$ group effects: writing $a_j \mid \omega_j, \tau \sim \mathcal{N}(0, \tau^2 \omega_j)$ with $\omega_j \sim \operatorname{Inv-Gamma}(\nu/2, \nu/2)$ gives $a_j \mid \tau \sim t_\nu(0, \tau)$ marginally while keeping the conditional prior Gaussian at every draw of $s_j = \tau\sqrt{\omega_j}$.
+- **Heavy-tailed Student-$t_\nu$ group effects**: writing $a_j \mid \omega_j, \tau \sim \mathcal{N}(0, \tau^2 \omega_j)$ with $\omega_j \sim \operatorname{Inv-Gamma}(\nu/2, \nu/2)$ gives $a_j \mid \tau \sim t_\nu(0, \tau)$ marginally while keeping the conditional prior Gaussian at every draw of $s_j = \tau\sqrt{\omega_j}$.
 - **Partially pooled group standard deviations**: modeling $\ell_j = \log s_j = \gamma + \lambda_\omega z_{\log s, j}$ with $\gamma \sim \mathcal{N}(\mu_\gamma, s_\gamma^2)$, $z_{\log s} \sim \mathcal{N}(0, I_J)$, and $\lambda_\omega \sim \mathcal{N}^+(0, s_\lambda^2)$ lets group variability itself vary across groups.
 
 When $s_1, \dots, s_J$ are unequal, $\bar{a}$ and $c_j = a_j - \bar{a}$ are **no longer independent in the prior**: $\operatorname{Cov}(a_j, \bar{a} \mid s) = s_j^2 / J$ depends on $j$, so high-variance groups pull $\bar{a}$ more than low-variance groups. Even so, the realized average $m = \bar{a}$ still enters $\alpha = \theta - m$ and $a_j = c_j + m$ quadratically in the log prior! Let $q_0 = s_0^{-2}$ be the intercept prior precision, $q_j = s_j^{-2} = e^{-2\ell_j}$ be group $j$'s prior precision, and $P = q_0 + \sum_{j=1}^J q_j = q_0 + q_\bullet$. Completing the square over $m$ gives
@@ -574,7 +574,7 @@ To see how these Fisher reductions show up in NUTS sampling, Figure 4 compares c
 1.  **Correlated varying slopes** ($J = 10$ unbalanced groups, correlated intercepts and slopes with centered covariates plus a fixed-only predictor, $\sigma_y = 0.20$).
 2.  **Bernoulli GLM with a `logistic(0, 1)` intercept prior** ($J = 12$ groups, explicit standardized mean $z_{\mathrm{mean}}$ decoupled from the likelihood).
 3.  **Crossed two-factor hierarchy** ($G_1 = 8$ with random intercepts and slopes crossed with $G_2 = 6$ random intercepts, removing $2 + 1 = 3$ shift dimensions via joint Matheron recovery).
-4.  **Heavy-tailed Student-**$t$ group effects ($J = 14$ groups, $\nu = 4$ random intercepts and slopes via per-group inverse-gamma scales).
+4.  **Heavy-tailed Student-$t$ group effects** ($J = 14$ groups, $\nu = 4$ random intercepts and slopes via per-group inverse-gamma scales).
 
 ```{=html}
 <figure class="quarto-float quarto-float-fig figure" id="fig-brms-bakeoff">
@@ -665,14 +665,16 @@ $$
 
 Writing $\mathcal{I}_{\mathrm{lik}}(\tilde{\phi}) = J_q(\tilde{\phi})^\top W J_q(\tilde{\phi})$ for the likelihood Fisher matrix, $\mathcal{G}(\tilde{\phi}) = \mathcal{I}_{\mathrm{lik}}(\tilde{\phi}) - \nabla^2_{\tilde{\phi}} \log p(\tilde{\phi})$ for the pointwise metric, and $\overline{\mathcal{G}}(\tau) = \mathbb{E}_{\psi \mid \tau}[\mathcal{G}(\eta, \psi)]$ for the prior-integrated Fisher matrix gives all six models in closed form:
 
-1.  **`centered_conv`** ($\tilde{\phi} = (\eta, \mu, q) \in \mathbb{R}^{J+2}$): $$
+1.  **`centered_conv`** ($\tilde{\phi} = (\eta, \mu, q) \in \mathbb{R}^{J+2}$):
+    $$
     \mathcal{G}^{\mathrm{cent,conv}} =
     \begin{pmatrix}
     h_0(\tau) + \dfrac{2\|q - \mu\mathbf{1}\|^2}{\tau^2} & \dfrac{2\mathbf{1}^\top(q - \mu\mathbf{1})}{\tau^2} & -\dfrac{2(q - \mu\mathbf{1})^\top}{\tau^2} \\[8pt]
     \dfrac{2\mathbf{1}^\top(q - \mu\mathbf{1})}{\tau^2} & s_\mu^{-2} + J\tau^{-2} & -\tau^{-2}\mathbf{1}^\top \\[8pt]
     -\dfrac{2(q - \mu\mathbf{1})}{\tau^2} & -\tau^{-2}\mathbf{1} & W + \tau^{-2}I_J
     \end{pmatrix},
-    $$ $$
+    $$
+    $$
     \overline{\mathcal{G}}^{\mathrm{cent,conv}}(\tau) =
     \begin{pmatrix}
     h_0(\tau) + 2J & 0 & \mathbf{0}^\top \\
@@ -681,13 +683,15 @@ Writing $\mathcal{I}_{\mathrm{lik}}(\tilde{\phi}) = J_q(\tilde{\phi})^\top W J_q
     \end{pmatrix}.
     $$
 
-2.  **`centered_s2z`** ($\tilde{\phi} = (\eta, q) \in \mathbb{R}^{J+1}$, $\bar{q} = J^{-1}\mathbf{1}^\top q$): $$
+2.  **`centered_s2z`** ($\tilde{\phi} = (\eta, q) \in \mathbb{R}^{J+1}$, $\bar{q} = J^{-1}\mathbf{1}^\top q$):
+    $$
     \mathcal{G}^{\mathrm{cent,s2z}} =
     \begin{pmatrix}
     h_0(\tau) + \kappa_{\eta\eta}(\bar{q}, \tau) + \dfrac{2\|P_0 q\|^2}{\tau^2} & -\dfrac{2(P_0 q)^\top}{\tau^2} - \dfrac{2\bar{q}\tau^2}{J^2 V_\theta^2}\mathbf{1}^\top \\[8pt]
     -\dfrac{2 P_0 q}{\tau^2} - \dfrac{2\bar{q}\tau^2}{J^2 V_\theta^2}\mathbf{1} & W + \tau^{-2} P_0 + \dfrac{1}{J^2 V_\theta}\mathbf{1}\mathbf{1}^\top
     \end{pmatrix},
-    $$ $$
+    $$
+    $$
     \overline{\mathcal{G}}^{\mathrm{cent,s2z}}(\tau) =
     \begin{pmatrix}
     h_0(\tau) + 2(J - 1) + \bar{\kappa}_{\eta\eta}(\tau) & \mathbf{0}^\top \\[6pt]
@@ -695,14 +699,16 @@ Writing $\mathcal{I}_{\mathrm{lik}}(\tilde{\phi}) = J_q(\tilde{\phi})^\top W J_q
     \end{pmatrix}.
     $$
 
-3.  **`scaled_conv`** ($\tilde{\phi} = (\eta, \mu, r) \in \mathbb{R}^{J+2}$, $q = \mu\mathbf{1} + r$): $$
+3.  **`scaled_conv`** ($\tilde{\phi} = (\eta, \mu, r) \in \mathbb{R}^{J+2}$, $q = \mu\mathbf{1} + r$):
+    $$
     \mathcal{G}^{\mathrm{scal,conv}} =
     \begin{pmatrix}
     h_0(\tau) + \dfrac{2\|r\|^2}{\tau^2} & 0 & -\dfrac{2 r^\top}{\tau^2} \\[8pt]
     0 & s_\mu^{-2} + w_\bullet & \mathbf{w}^\top \\[8pt]
     -\dfrac{2 r}{\tau^2} & \mathbf{w} & W + \tau^{-2}I_J
     \end{pmatrix},
-    $$ $$
+    $$
+    $$
     \overline{\mathcal{G}}^{\mathrm{scal,conv}}(\tau) =
     \begin{pmatrix}
     h_0(\tau) + 2J & 0 & \mathbf{0}^\top \\
@@ -711,14 +717,16 @@ Writing $\mathcal{I}_{\mathrm{lik}}(\tilde{\phi}) = J_q(\tilde{\phi})^\top W J_q
     \end{pmatrix}.
     $$
 
-4.  **`scaled_s2z`** ($\tilde{\phi} = (\eta, \theta, h) \in \mathbb{R}^{J+1}$, $q = \theta\mathbf{1} + H h$): $$
+4.  **`scaled_s2z`** ($\tilde{\phi} = (\eta, \theta, h) \in \mathbb{R}^{J+1}$, $q = \theta\mathbf{1} + H h$):
+    $$
     \mathcal{G}^{\mathrm{scal,s2z}} =
     \begin{pmatrix}
     h_0(\tau) + \kappa_{\eta\eta}(\theta, \tau) + \dfrac{2\|h\|^2}{\tau^2} & -\dfrac{2\theta\tau^2}{J V_\theta^2} & -\dfrac{2 h^\top}{\tau^2} \\[8pt]
     -\dfrac{2\theta\tau^2}{J V_\theta^2} & V_\theta^{-1} + w_\bullet & \mathbf{w}^\top H \\[8pt]
     -\dfrac{2 h}{\tau^2} & H^\top \mathbf{w} & H^\top W H + \tau^{-2}I_{J-1}
     \end{pmatrix},
-    $$ $$
+    $$
+    $$
     \overline{\mathcal{G}}^{\mathrm{scal,s2z}}(\tau) =
     \begin{pmatrix}
     h_0(\tau) + 2(J - 1) + \bar{\kappa}_{\eta\eta}(\tau) & 0 & \mathbf{0}^\top \\[6pt]
@@ -727,14 +735,16 @@ Writing $\mathcal{I}_{\mathrm{lik}}(\tilde{\phi}) = J_q(\tilde{\phi})^\top W J_q
     \end{pmatrix}.
     $$
 
-5.  **`non_centered_conv`** ($\tilde{\phi} = (\eta, \mu, z) \in \mathbb{R}^{J+2}$, $q = \mu\mathbf{1} + \tau z$): $$
+5.  **`non_centered_conv`** ($\tilde{\phi} = (\eta, \mu, z) \in \mathbb{R}^{J+2}$, $q = \mu\mathbf{1} + \tau z$):
+    $$
     \mathcal{G}^{\mathrm{nc,conv}} =
     \begin{pmatrix}
     h_0(\tau) + \tau^2 z^\top W z & \tau \mathbf{w}^\top z & \tau^2 z^\top W \\
     \tau \mathbf{w}^\top z & s_\mu^{-2} + w_\bullet & \tau \mathbf{w}^\top \\
     \tau^2 W z & \tau \mathbf{w} & I_J + \tau^2 W
     \end{pmatrix},
-    $$ $$
+    $$
+    $$
     \overline{\mathcal{G}}^{\mathrm{nc,conv}}(\tau) =
     \begin{pmatrix}
     h_0(\tau) + \tau^2 w_\bullet & 0 & \mathbf{0}^\top \\
@@ -743,14 +753,16 @@ Writing $\mathcal{I}_{\mathrm{lik}}(\tilde{\phi}) = J_q(\tilde{\phi})^\top W J_q
     \end{pmatrix}.
     $$
 
-6.  **`non_centered_s2z`** ($\tilde{\phi} = (\eta, \theta, z) \in \mathbb{R}^{J+1}$, $q = \theta\mathbf{1} + \tau H z$): $$
+6.  **`non_centered_s2z`** ($\tilde{\phi} = (\eta, \theta, z) \in \mathbb{R}^{J+1}$, $q = \theta\mathbf{1} + \tau H z$):
+    $$
     \mathcal{G}^{\mathrm{nc,s2z}} =
     \begin{pmatrix}
     h_0(\tau) + \kappa_{\eta\eta}(\theta, \tau) + \tau^2 z^\top H^\top W H z & \tau \mathbf{w}^\top H z - \dfrac{2\theta\tau^2}{J V_\theta^2} & \tau^2 z^\top H^\top W H \\[8pt]
     \tau \mathbf{w}^\top H z - \dfrac{2\theta\tau^2}{J V_\theta^2} & V_\theta^{-1} + w_\bullet & \tau \mathbf{w}^\top H \\[8pt]
     \tau^2 H^\top W H z & \tau H^\top \mathbf{w} & I_{J-1} + \tau^2 H^\top W H
     \end{pmatrix},
-    $$ $$
+    $$
+    $$
     \overline{\mathcal{G}}^{\mathrm{nc,s2z}}(\tau) =
     \begin{pmatrix}
     h_0(\tau) + \dfrac{J - 1}{J}\tau^2 w_\bullet + \bar{\kappa}_{\eta\eta}(\tau) & 0 & \mathbf{0}^\top \\[6pt]
@@ -843,8 +855,8 @@ Marginalizing $\mu$ removes the $(J+2)$th parameter and drops the $\tau^{-3}$ gr
 
 Conditional on $\tau$, $\operatorname{diag}(1, \tau I_{J-1})$ rescales $h = \tau z$, so `scaled_s2z` and `non_centered_s2z` have the exact same conditional location correlation matrix at every $\tau$. Jointly with $\log\tau$, however, the two parameterizations split sharply across data regimes (Figure 6):
 
-- **Weak data (`Standard` Eight Schools,** $\sigma_j \in [9, 18]$): the posterior supports $\tau \to 0$. In `scaled_s2z`, the $(h, h)$ block $H^\top W H + \tau^{-2} I_{J-1}$ still diverges like $\tau^{-2}$ along $J - 1 = 7$ contrast directions (producing 13 divergences across 8,000 draws), whereas `non_centered_s2z` bounds $\overline{\mathcal{G}}_{\eta,\eta}(\tau) = h_0(\tau) + \frac{J-1}{J}\tau^2 w_\bullet + \bar{\kappa}_{\eta\eta}(\tau)$ as $\tau \to 0$ and finishes with 0 divergences.
-- **Strong data (`Precise` Eight Schools,** $\sigma_j / 10$, $\sigma_j \in [0.9, 1.8]$): select `Pair: non_centered` and `Axes: (eff₁, log τ)` in Figure 6. Conventional `scaled_conv` and `non_centered_conv` are trapped on the $(\mu, r)$ shift ridge (`full max|corr| = 0.964` and `0.924`; `μ` bulk ESS per 1,000 gradients is `3.41` and `3.65`). `non_centered_s2z` removes the $(\theta, z)$ ridge (`μ ESS/1k grad = 19.5`), yet its pointwise cross-block $\mathcal{G}^{\mathrm{nc,s2z}}_{\eta, z} = \tau^2 z^\top H^\top W H$ grows with $W$: precise data pin $\tau(Hz)_j \approx y_j - \bar{y}$, locking $(\log\tau, z_k)$ onto a multiplicative hyperbola (`full max|corr| = 0.928`, `τ ESS/1k grad = 3.62`). Physical `scaled_s2z` avoids both ridges (`full max|corr| = 0.253`, `μ ESS/1k grad = 123.5`—a 36× speedup over `scaled_conv`).
+- **Weak data (`Standard` Eight Schools, $\sigma_j \in [9, 18]$)**: the posterior supports $\tau \to 0$. In `scaled_s2z`, the $(h, h)$ block $H^\top W H + \tau^{-2} I_{J-1}$ still diverges like $\tau^{-2}$ along $J - 1 = 7$ contrast directions (producing 13 divergences across 8,000 draws), whereas `non_centered_s2z` bounds $\overline{\mathcal{G}}_{\eta,\eta}(\tau) = h_0(\tau) + \frac{J-1}{J}\tau^2 w_\bullet + \bar{\kappa}_{\eta\eta}(\tau)$ as $\tau \to 0$ and finishes with 0 divergences.
+- **Strong data (`Precise` Eight Schools, $\sigma_j / 10$, $\sigma_j \in [0.9, 1.8]$)**: select `Pair: non_centered` and `Axes: (eff₁, log τ)` in Figure 6. Conventional `scaled_conv` and `non_centered_conv` are trapped on the $(\mu, r)$ shift ridge (`full max|corr| = 0.964` and `0.924`; `μ` bulk ESS per 1,000 gradients is `3.41` and `3.65`). `non_centered_s2z` removes the $(\theta, z)$ ridge (`μ ESS/1k grad = 19.5`), yet its pointwise cross-block $\mathcal{G}^{\mathrm{nc,s2z}}_{\eta, z} = \tau^2 z^\top H^\top W H$ grows with $W$: precise data pin $\tau(Hz)_j \approx y_j - \bar{y}$, locking $(\log\tau, z_k)$ onto a multiplicative hyperbola (`full max|corr| = 0.928`, `τ ESS/1k grad = 3.62`). Physical `scaled_s2z` avoids both ridges (`full max|corr| = 0.253`, `μ ESS/1k grad = 123.5`—a 36× speedup over `scaled_conv`).
 
 ```{=html}
 <figure class="quarto-float quarto-float-fig figure" id="fig-regime-crossover">
