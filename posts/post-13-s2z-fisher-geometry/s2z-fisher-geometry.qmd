@@ -22,15 +22,15 @@ format:
     css: s2z-figures.css
 ---
 
-## 1. Two Communities, One Linear Predictor
+## 1. A Bridge Across the Two Communities
 
-Write a one-way varying-intercept model for observations $i = 1, \dots, N$ across groups $j = 1, \dots, J$:
+Write a one-way varying-intercept model for observations $i = 1, \dots, N$ in groups $j = 1, \dots, J$:
 
 $$
 y_i \mid \alpha, a, \sigma_y \sim \mathcal{N}(\alpha + a_{g[i]}, \sigma_y^2).
 $$
 
-Bayesians and frequentists complete this specification in different ways [@gelman2005; @rouder2012]. A Bayesian hierarchical model treats $\alpha \sim \mathcal{N}(\mu_0, s_\alpha^2)$ as a superpopulation mean and models the $J$ observed groups as exchangeable draws $a_j \mid \tau \overset{\mathrm{iid}}{\sim} \mathcal{N}(0, \tau^2)$ from that population. Because $J$ is finite, the realized sample average $\bar{a} = J^{-1}\sum_{j=1}^J a_j \sim \mathcal{N}(0, \tau^2 / J)$ is nonzero almost surely, so the average across the observed groups $\alpha + \bar{a}$ differs from the superpopulation parameter $\alpha$. That distinction lets the model predict a new $(J+1)$th group, and it creates a sampling bottleneck: every observation depends on $(\alpha, a)$ only through $\alpha + a_j$, so adding $d$ to $\alpha$ while subtracting $d$ from every $a_j$ leaves the likelihood unchanged. Whenever the data speak louder than the prior, Hamiltonian Monte Carlo (HMC) has to move $(\alpha, a)$ back and forth along a narrow $(1, -\mathbf{1}_J^\top)$ shift ridge.
+Bayesians and frequentists hanlde this specification differently [@gelman2005; @rouder2012]. In the Bayesian hierarchical approach $\alpha \sim \mathcal{N}(\mu_0, s_\alpha^2)$ represents a superpopulation mean and models the $J$ groups represent exchangeable draws $a_j \mid \tau \overset{\mathrm{iid}}{\sim} \mathcal{N}(0, \tau^2)$ from this population. Since $J$ is finite, the realized sample average $\bar{a} = J^{-1}\sum_{j=1}^J a_j \sim \mathcal{N}(0, \tau^2 / J)$ is nonzero almost surely, so the average across the observed groups $\alpha + \bar{a}$ differs from the superpopulation parameter $\alpha$. That distinction lets the model predict a new $(J+1)$th group, and it creates a sampling bottleneck: every observation depends on $(\alpha, a)$ only through $\alpha + a_j$, so adding $d$ to $\alpha$ while subtracting $d$ from every $a_j$ leaves the likelihood unchanged. Whenever the data speak louder than the prior, Hamiltonian Monte Carlo (HMC) has to move $(\alpha, a)$ back and forth along a narrow $(1, -\mathbf{1}_J^\top)$ shift ridge.
 
 Frequentist effects coding avoids that ridge by treating the $J$ observed groups as the finite population of interest and imposing a hard sum-to-zero constraint,
 
@@ -38,17 +38,17 @@ $$
 \theta = \frac{1}{J}\sum_{j=1}^J (\alpha + a_j) = \alpha + \bar{a}, \qquad c_j = a_j - \bar{a}, \qquad \sum_{j=1}^J c_j = 0.
 $$
 
-Sweeping $\bar{a}$ into the intercept removes the redundant shift direction [@vines1996; @ogle2020]. As @millar2009 showed, however, placing the original prior $\mathcal{N}(\mu_0, s_\alpha^2)$ directly on $\theta$ changes the estimand from the superpopulation mean $\alpha$ to the finite-sample grand mean $\theta$.
+Eliminating $\bar{a}$ from the model the model removes the extra shift direction [@vines1996; @ogle2020]. However, as shown by @millar2009, assigning the original prior $\mathcal{N}(\mu_0, s_\alpha^2)$ directly on $\theta$ changes the estimand from the superpopulation mean $\alpha$ to the finite-sample grand mean $\theta$.
 
-In my [StanCon 2026 talk](https://github.com/spinkney/open-talks/tree/main/sum-to-zero-stancon26) with Nikolai Vetr, we connected the two parameterizations so a Bayesian sampler can borrow the frequentist zero-sum geometry during HMC while keeping the exact superpopulation posterior.[^1] Under the Gaussian prior, the realized group mean $\bar{a} \mid \tau \sim \mathcal{N}(0, \tau^2 / J)$ is independent of the centered deviations $c = P_0 a$, where $P_0 = I_J - J^{-1}\mathbf{1}_J\mathbf{1}_J^\top$ is the centering projector. Integrating $\bar{a}$ out of the prior gives the exact marginal prior on the finite-population grand mean,
+In my [StanCon 2026 talk](https://github.com/spinkney/open-talks/tree/main/sum-to-zero-stancon26) with Nikolai Vetr, we showed how to combine both parameterizations so that during HMC a Bayeisan model can implement the frequentist approach using zero-sum geometry and still obtain exact superpopulation posterior.[^1] Under the Gaussian prior, the realized group mean $\bar{a} \mid \tau \sim \mathcal{N}(0, \tau^2 / J)$ is independent of the centered deviations $c = P_0 a$, where $P_0 = I_J - J^{-1}\mathbf{1}_J\mathbf{1}_J^\top$ is the centering projector. Marginalizing $\bar{a}$ out of the prior yields the exact marginal prior on the finite-population grand mean,
+
+[^1]: General implementations of all the extensions from the talk—correlated varying slopes with centered covariates, multiple crossed factor sets, generalized linear models with non-Gaussian priors, and heavy-tailed or varying-scale group effects—are currently being worked on for `brms` [@buerkner2017].
 
 $$
 \theta \mid \tau \sim \mathcal{N}\!\left(\mu_0,\; V_\theta(\tau)\right), \qquad V_\theta(\tau) = s_\alpha^2 + \frac{\tau^2}{J}.
 $$
 
-To represent $c$ without constructing an explicit basis matrix in `transformed data`, we can use Stan's built-in `sum_to_zero_constrain()` transform. Given an unconstrained vector $z_u \in \mathbb{R}^{J-1}$, `sum_to_zero_constrain(z_u)` applies the $O(J)$ isometric Helmert map $H: \mathbb{R}^{J-1} \to \{c \in \mathbb{R}^J : \mathbf{1}_J^\top c = 0\}$ [@egozcue2003], which satisfies $H^\top H = I_{J-1}$, $H H^\top = P_0$, and has unit Jacobian determinant. Putting a standard normal prior directly on the unconstrained $(J-1)$-vector $z_u \sim \mathcal{N}(0, I_{J-1})$ therefore induces $c = \tau\,\text{sum\_to\_zero\_constrain}(z_u) \sim \mathcal{N}(0, \tau^2 P_0)$ with no manual `H` matrix and no `target += log(tau)` degree-of-freedom correction. Because $\bar{a}$ never enters the likelihood, a single conditional Gaussian draw in `generated quantities` recovers the superpopulation parameters $(\alpha, a)$ draw by draw:
-
-[^1]: General implementations of all the extensions from the talk—correlated varying slopes with centered covariates, multiple crossed factor sets, generalized linear models with non-Gaussian priors, and heavy-tailed or varying-scale group effects—are currently being worked on for `brms` [@buerkner2017].
+To express $c$ in a basis without constructing it explicitly in `transformed data`, we can use Stan's built-in `sum_to_zero_constrain()` function. Given an unconstrained vector $z_u \in \mathbb{R}^{J-1}$, `sum_to_zero_constrain(z_u)` applies the $O(J)$ isometric Helmert map $H: \mathbb{R}^{J-1} \to \{c \in \mathbb{R}^J : \mathbf{1}_J^\top c = 0\}$ [@egozcue2003], which satisfies $H^\top H = I_{J-1}$, $H H^\top = P_0$, and has unit Jacobian determinant. Putting a standard normal prior directly on the unconstrained $(J-1)$-vector $z_u \sim \mathcal{N}(0, I_{J-1})$ therefore induces $c = \tau\,\text{sum\_to\_zero\_constrain}(z_u) \sim \mathcal{N}(0, \tau^2 P_0)$ with no manual `H` matrix and no `target += log(tau)` degree-of-freedom correction. Because $\bar{a}$ never enters the model likelihood, the parameters $\alpha$ and $a$ can be generated sample wise from the conditional Gaussian distribution in `generated quantities`:
 
 ``` stan
 data {
@@ -92,20 +92,23 @@ generated quantities {
 }
 ```
 
-If we prefer to sample the contrasts on the physical predictor scale (`scaled` rather than `non_centered`), we declare `vector[J - 1] h_u`, set `vector[J] c = sum_to_zero_constrain(h_u)` without multiplying by `tau`, and still place the standard normal prior on the whitened unconstrained vector via `(h_u / tau) ~ std_normal(); target += -(J - 1) * log(tau);`.
+We also have the option to sample the contrasts on the physical predictor scale (`scaled` vs `non_centered`). To do this define a vector of length $J - 1$ as $h_u$ and set `vector[J] c = sum_to_zero_constrain(h_u)` without multiplying by `tau`. We place a standard normal prior on the scaled parameter vector `(h_u / tau) ~ std_normal()` and include the Jacobian adjustment `target += -(J - 1) * log(tau);`.
 
-In this post I ask what this frequentist-to-Bayesian bridge does to the **Fisher information matrix**: when does sum-to-zero (S2Z) make posterior correlations identically zero, how does the construction extend to richer hierarchical models, and where does correlation remain? Four results organize the rest of the post:
+In this post I examine what this frequentist to Bayesian bridge does to the Fisher Information Matrix (FIM). In what situations does the sum to zero restriction (S2Z) make posterior parameters independent? To what other types of hierarchical models can this approach be extended to? Where does the correlation remain? This post is structured around the following four results.
 
-1.  **Balanced designs give exact Cox–Reid parameter orthogonality; unbalanced designs still gain effective Fisher information in every direction.** Under equal group sample sizes, S2Z diagonalizes the location precision matrix at every prior and variance scale. Under arbitrary unbalanced designs and multiple grouping factors, S2Z increases effective population Fisher information in the **Loewner order** [@loewner1934]—meaning $M_1 - M_2$ is positive semidefinite, so precision is larger or equal along every linear combination of population parameters (Section 3.2)—with one boundary case when a dogmatic prior fixes $\alpha$ on sparse, unbalanced data (Section 2).
-2.  **The equivalence extends cleanly to correlated slopes, crossed factors, non-Gaussian priors, and varying group scales.** Section 3 derives each extension in turn with a concrete example and a short Stan implementation built around `sum_to_zero_constrain()`.
-3.  **Group-varying standard deviations couple $(\theta, h)$ at order $O(J^{-1})$ in the prior while diagonalizing the log-SD hierarchy at homogeneity via Louis's identity.** When $a_j \sim \mathcal{N}(0, s_j^2)$, completing the square over $\bar{a}$ leaves a small heterogeneous prior cross-term, and **Louis's missing-information identity** [@louis1982]—complete-data Fisher information minus the conditional score variance of the integrated-out mean (Section 3.4)—yields $\mathcal{I}_{\theta,h}(\ell) = 2I_J - 4\operatorname{diag}(\boldsymbol{\pi}) + 2\boldsymbol{\pi}\boldsymbol{\pi}^\top$.
-4.  **Across the six Eight Schools parameterizations, rotating into the zero-sum basis matters as much as integrating out $\mu$, strong data favor physical contrasts, and per-group partial centering handles mixed sample sizes.** Section 4 derives all six Fisher matrices explicitly, showing why `centered_s2z` remains equicorrelated under balanced SEs and why physical S2Z (`scaled_s2z`) avoids a strong-data $(\log\tau, z)$ hyperbola that slows `non_centered_s2z`. Section 4.3 then combines per-group partial centering with `sum_to_zero_constrain()` using frequentist Fisher-reliability weights when weak and dense groups coexist in the same dataset.
+If the design is balanced we get Cox-Reid parameter orthogonality. If the design is unbalanced we get extra Fisher Information in all directions. If group sample sizes are equal, then with any scale of prior variance the location precision matrix will be diagonalized. If the design is unbalanced and we have many group factors, S2Z still increases the effective population Fisher Information according to the Loewner ordering [@loewner1934], where the precision along all linear combinations of population parameters is equal to or greater for model 1 than for model 2 (Section 3.2). One edge case is when group $\alpha$ is completely specified by prior information and group data is sparse and unbalanced (Section 2).
 
-All 55 linear-algebraic, Fisher-information, Louis missing-information, and partial-centering theorems in Sections 2–4 are formalized in Lean 4 (`v4.34.0` with Mathlib `v4.34.0`), and every analytic Hessian below matches numerical second derivatives in R within $8 \times 10^{-8}$.
+The model can be extended to include correlated slopes and crossed factors with group-level variances. Section 3 expands the model to each of these, providing examples and standard Stan implementations based on `sum_to_zero_constrain()`.
+
+Group-varying standard deviations introduce correlation of the order $O(J^{-1})$ between $(\theta, h)$ in the prior. When standard deviations are equal, they can be diagonalized using Louis's identity. If $a_j \sim \mathcal{N}(0, s_j^2)$, we can complete the square of $\bar{a}$ to get a prior with heterogeneous cross term and apply Louis's missing information identity [@louis1982] (as described in section 3.4) to obtain $\mathcal{I}_{\theta,h}(\ell) = 2I_J - 4\operatorname{diag}(\boldsymbol{\pi}) + 2\boldsymbol{\pi}\boldsymbol{\pi}^\top$.
+
+Using the eight schools example, we see that of the six different parameterizations, zero sum basis, integration of $\mu$, physical contrasts, and partial centering are used to different degrees of effectiveness depending on the dataset. In section 4 I derive the Fisher matrices for all six parameterizations. From this we see why with equal group standard errors `centered_s2z` maintains the equicorrelated structure while with physical S2Z (`scaled_s2z`) the correlation is broken. In section 4.3 I demonstrate how with groups of unequal sample sizes we can use `sum_to_zero_constrain()` and weight the components using frequentist Fisher-reliability weights.
+
+All 55 results on linear algebra, Fisher information, Louis missing-information, and partial-centering in sections 2 to 4 have been verified in Lean 4 (`v4.34.0` with Mathlib `v4.34.0`). The second derivatives computed using the analytic expressions derived here are identical to the numerical ones in R to 8 decimal places.
 
 ## 2. Two Groups, One Ridge, and the Dogmatic-Prior Boundary
 
-The $J = 2$ case with unit residual variance ($\sigma_y = 1$) shows the core geometry in $2 \times 2$ and $3 \times 3$ matrices. Suppose group $j \in \{1, 2\}$ has $n_j$ observations ($N = n_1 + n_2$), so its sample mean $\bar{y}_j \sim \mathcal{N}(q_j, n_j^{-1})$ contributes Fisher weight $n_j$. In conventional physical coordinates (`scaled_conv`), $q_j = \alpha + a_j$ with $\alpha \sim \mathcal{N}(0, s_\alpha^2)$ and $a_j \sim \mathcal{N}(0, \tau^2)$. In physical S2Z (`scaled_s2z`), `sum_to_zero_constrain([h_1])` produces $\frac{1}{\sqrt{2}}(h_1, -h_1)^\top$, so $q_1 = \theta + h_1 / \sqrt{2}$ and $q_2 = \theta - h_1 / \sqrt{2}$ with $\theta \sim \mathcal{N}(0, s_\alpha^2 + \tau^2 / 2)$ and $h_1 \sim \mathcal{N}(0, \tau^2)$.
+To see the fundamental geometry, consider a model with $J = 2$ and unit residual variance ($\sigma_y = 1$). Suppose sample size of group $j$ is $n_j$ ($N = n_1 + n_2$). The mean of sample $j$ is $\bar{y}_j \sim \mathcal{N}(q_j, n_j^{-1})$ with Fisher weight $n_j$. With physical coordinates (`scaled_conv`), we have $q_j = \alpha + a_j$ with priors $\alpha \sim \mathcal{N}(0, s_\alpha^2)$ and $a_j \sim \mathcal{N}(0, \tau^2)$. In the physical S2Z representation (`scaled_s2z`), applying `sum_to_zero_constrain([h_1])` on $[h_1]$ gives $\frac{1}{\sqrt{2}}(h_1, -h_1)^\top$. Thus we have $q_1 = \theta + h_1 / \sqrt{2}$ and $q_2 = \theta - h_1 / \sqrt{2}$ with priors $\theta \sim \mathcal{N}(0, s_\alpha^2 + \tau^2 / 2)$ and $h_1 \sim \mathcal{N}(0, \tau^2)$.
 
 Conditional on $\tau$, the two posterior precision matrices are
 
@@ -124,9 +127,9 @@ P_{\mathrm{s2z}}(\theta, h_1) =
 \end{pmatrix}.
 $$
 
-The off-diagonal entry of $P_{\mathrm{s2z}}$ is $(n_1 - n_2)/\sqrt{2}$. Whenever the two groups have equal sample sizes ($n_1 = n_2$, a 50% / 50% sample size split), $\theta$ and $h_1$ are exact Cox–Reid orthogonal parameters [@cox1987] at every $(\tau, s_\alpha, N)$. In $P_{\mathrm{conv}}$, as $n_1, n_2$ grow, the likelihood block annihilates $(1, -1, -1)^\top$ and squeezes the $(\alpha, a_1)$ posterior ellipse onto the line $\alpha + a_1 = \bar{y}_1$.
+The off-diagonal element of $P_{\mathrm{s2z}}$ is $(n_1 - n_2)/\sqrt{2}$. When sample sizes of the two groups are equal ($n_1 = n_2$), parameters $\theta$ and $h_1$ are exact Cox-Reid orthogonal parameters [@cox1987] for any $(\tau, s_\alpha, N)$. With $P_{\mathrm{conv}}$, increasing $n_1$ and $n_2$ makes the likelihood block annihilate $(1, -1, -1)^\top$ and squeeze the ellipse of the posterior of $(\alpha, a_1)$ towards the line $\alpha + a_1 = \bar{y}_1$.
 
-When $n_1 \ne n_2$, integrating out the group effects reduces the intercept's marginal precision from the top-left entry $a$ to the Schur complement $a - b^\top D^{-1} b$. Here $b^\top D^{-1} b$ is the scalar case of the cross-information penalty ordered by Loewner dominance in Section 3.2; for $J = 2$, their difference is nonnegative for all $n_1, n_2 \ge 0$ and $\tau > 0$:
+When sample sizes of group 1 and group 2 are different, integrating out group effects reduces the precision of the intercept. Specifically, instead of $a$ (top-left entry), it becomes the Schur complement $a - b^\top D^{-1} b$. Here, $b^\top D^{-1} b$ is positive and can be interpreted as a Loewner loss of cross-information, as described in section 3.2. For $J = 2$, this difference is strictly positive for $n_1, n_2 > 0$ and $\tau > 0$:
 
 $$
 \underbrace{\frac{n_1^2}{n_1 + \tau^{-2}} + \frac{n_2^2}{n_2 + \tau^{-2}}}_{b_{\mathrm{conv}}^\top D_{\mathrm{conv}}^{-1} b_{\mathrm{conv}}}
@@ -136,7 +139,7 @@ $$
 \frac{\tau^{-4}(n_1 + n_2) + 2 n_1 n_2 (n_1 + n_2 + \tau^{-2})}{(n_1 + \tau^{-2})(n_2 + \tau^{-2})\big((n_1 + n_2)/2 + \tau^{-2}\big)} \ge 0.
 $$
 
-At the extreme split $n = (1, 0)$ and $\tau = 1$, $b_{\mathrm{conv}}^\top D_{\mathrm{conv}}^{-1} b_{\mathrm{conv}} = \frac{1}{2}$ while $b_{\mathrm{s2z}}^\top D_{\mathrm{s2z}}^{-1} b_{\mathrm{s2z}} = \frac{1}{3}$, a reduction of $\frac{1}{6}$. If we also place a dogmatic prior $s_\alpha = 0.1$ on $\alpha$, however, the leading diagonal entry changes from $a_{\mathrm{conv}} = 100 + 1 = 101$ to $a_{\mathrm{s2z}} = (0.01 + 0.5)^{-1} + 1 = \frac{151}{51} \approx 2.96$. Dividing by $a$ reverses the normalized squared correlation: $R^2_{\mathrm{conv}} = \frac{1}{202} \approx 0.005 < \frac{51}{453} \approx 0.113 = R^2_{\mathrm{s2z}}$. Selecting `Dogmatic s_α = 0.1` in Figure 1 shows the mechanism: $s_\alpha = 0.1$ pins $\alpha \approx 0$ without using the data, whereas $\theta = \alpha + \bar{a}$ inherits prior variance $\tau^2/2 = 0.5$ from the unobserved second group $a_2$.
+At the extreme split $n = (1, 0)$ and $\tau = 1$, $b_{\mathrm{conv}}^\top D_{\mathrm{conv}}^{-1} b_{\mathrm{conv}} = \frac{1}{2}$ and $b_{\mathrm{s2z}}^\top D_{\mathrm{s2z}}^{-1} b_{\mathrm{s2z}} = \frac{1}{3}$, meaning a decrease of $\frac{1}{6}$. If we assume dogmatically that the prior for $\alpha$ is $s_\alpha = 0.1$, the first entry along the leading diagonal will be $a_{\mathrm{s2z}} = (0.01 + 0.5)^{-1} + 1 = \frac{151}{51} \approx 2.96$, as opposed to $a_{\mathrm{conv}} = 100 + 1 = 101$. Division by $a$ switches the order of the normalized squared correlations such that $R^2_{\mathrm{conv}} = \frac{1}{202} \approx 0.005 < \frac{51}{453} \approx 0.113 = R^2_{\mathrm{s2z}}$. In figure 1, choosing dogmatic prior $s_\alpha = 0.1$ results in $\alpha$ being effectively set to 0. Prior variance on $\theta = \alpha + \bar{a}$ is then equal to the prior variance of the unobserved second group, i.e., 0.5.
 
 ```{=html}
 <figure class="quarto-float quarto-float-fig figure" id="fig-ridge-geometry">
@@ -193,7 +196,7 @@ At the extreme split $n = (1, 0)$ and $\tau = 1$, $b_{\mathrm{conv}}^\top D_{\ma
 
 ## 3. Extending the Equivalence Beyond One-Way Intercepts
 
-A one-way normal-intercept model is only the simplest hierarchical design. Applied models routinely include correlated varying slopes with centered covariates, multiple crossed grouping factors, non-Gaussian likelihoods or non-Gaussian intercept priors, and heavy-tailed or group-varying scales. Each extension follows the same recipe: identify the group-average shifts that leave the linear predictor unchanged, marginalize them out of the prior when conjugate (or isolate them from the likelihood when non-Gaussian), and constrain each factor's $(J - 1)$ free coordinates with `sum_to_zero_constrain()`.
+One-way normal-intercept models are among the most basic hierarchical structures. In practice, models use multiple random slopes, centered covariates, non-Gaussian intercept priors, different kinds of group level scale, and non-Gaussian likelihoods, to name a few. To handle each of these extensions the same procedure is used: first group average shifts must be determined such that linear predictors do not change. When prior distribution of group average shifts is conjugate, the shifts are marginalized out of prior; otherwise, average shifts are extracted from the likelihood. The remaining $(J-1)$ average shifts are constrained to sum to zero.
 
 ### 3.1 Correlated Varying Slopes and Centered Covariates
 
@@ -203,7 +206,7 @@ $$
 y_i \sim \mathcal{N}\!\left(\alpha + a_{g[i]} + (\beta + b_{g[i]}) x_i,\; \sigma_y^2\right).
 $$
 
-Regression implementations often center covariates around their sample mean $\bar{x} = N^{-1}\sum_{i=1}^N x_i$, writing $\tilde{x}_i = x_i - \bar{x}$ and parameterizing the population vector as $\beta_c = (\alpha_c, \beta)^\top \sim \mathcal{N}_2(\beta_0, V_0)$, where $\alpha_c = \alpha + \beta \bar{x}$ is the expected response at $x = \bar{x}$. If the random slope still multiplies raw $x_i = \tilde{x}_i + \bar{x}$ (or if we want to match centered and uncentered columns cleanly), sweeping the realized group average $\bar{u} = (\bar{a}, \bar{b})^\top = J^{-1}\sum_{j=1}^J u_j$ into the centered population vector shifts $\alpha_c$ by $\bar{a} + \bar{x}\bar{b}$ and $\beta$ by $\bar{b}$:
+Implementations of regression center covariates around their mean, $\bar{x} = N^{-1}\sum_{i=1}^N x_i$, so $\tilde{x}_i = x_i - \bar{x}$, and represent the population mean vector as $\beta_c = (\alpha_c, \beta)^\top \sim \mathcal{N}_2(\beta_0, V_0)$, where $\alpha_c = \alpha + \beta \bar{x}$ represents the mean response at $x = \bar{x}$. Since the random slope still multiplies raw $x_i = \tilde{x}_i + \bar{x}$, we would need to sweep the realization of the average group effects $\bar{u} = (\bar{a}, \bar{b})^\top = J^{-1}\sum_{j=1}^J u_j$ into the centered population mean vector, so $\alpha_c$ shifts to $\alpha_c + \bar{a} + \bar{x}\bar{b}$ and $\beta$ to $\beta + \bar{b}$.
 
 $$
 \alpha_c + \beta \tilde{x}_i + a_j + b_j x_i
@@ -213,9 +216,9 @@ $$
   + c_{b,j} \tilde{x}_i + c_{b,j}\bar{x}.
 $$
 
-When the random slope also multiplies centered $\tilde{x}_i$, the matching matrix is the identity ($H_x = I_2$); when it multiplies raw $x_i$ while the fixed design is centered, $H_x = \begin{pmatrix} 1 & \bar{x} \\ 0 & 1 \end{pmatrix}$ satisfies $\begin{pmatrix} 1 & \tilde{x}_i \end{pmatrix} H_x = \begin{pmatrix} 1 & x_i \end{pmatrix}$ for every observation, so $\theta = \beta_c + H_x \bar{u} \sim \mathcal{N}_2(\beta_0, V_0 + J^{-1} H_x \Sigma H_x^\top)$.
+If the random slope is also applied to centered values $\tilde{x}_i$, then the matching matrix is the identity ($H_x = I_2$). If the random slope is applied to raw values $x_i$ and the fixed design is centered, then the matching matrix is $H_x = \begin{pmatrix} 1 & \bar{x} \\ 0 & 1 \end{pmatrix}$. This satisfies $\begin{pmatrix} 1 & \tilde{x}_i \end{pmatrix} H_x = \begin{pmatrix} 1 & x_i \end{pmatrix}$ for each observation. Then, we can define $\theta = \beta_c + H_x \bar{u} \sim \mathcal{N}_2(\beta_0, V_0 + J^{-1} H_x \Sigma H_x^\top)$.
 
-To sample the $J$ zero-sum pairs $C = [c_1, \dots, c_J] \in \mathbb{R}^{2 \times J}$ on the physical predictor scale while keeping a standard normal prior on the unconstrained coordinates, declare `matrix[2, J - 1] h_raw` and apply `sum_to_zero_constrain()` to each row. Because $C = h_{\mathrm{raw}} H^\top$ and $H^\top H = I_{J-1}$, whitening $C$ across coefficients is isometric to whitening $h_{\mathrm{raw}}$ directly:
+To obtain $J$ zero-sum pairs $C = [c_1, \dots, c_J] \in \mathbb{R}^{2 \times J}$ of the physical scale parameter, while maintaining standard normal priors on other parameters, we create the matrix `matrix[2, J - 1] h_raw` and apply `sum_to_zero_constrain()` on each of its rows. Since $C = h_{\mathrm{raw}} H^\top$ and $H^\top H = I_{J-1}$, whitening the parameters $C$ is equivalent to whitening the parameter $h_{\mathrm{raw}}$.
 
 $$
 \|L_\Sigma^{-1} C\|_F^2
@@ -223,7 +226,7 @@ $$
 = \|L_\Sigma^{-1} h_{\mathrm{raw}}\|_F^2.
 $$
 
-We therefore solve $L_\Sigma$ against only $J - 1$ columns and put `std_normal()` directly on the $2(J - 1)$ unconstrained whitened entries:
+We may therefore simplify the calculation by using $L_\Sigma$ with only $J - 1$ columns and use the function `std_normal()` with $2(J - 1)$ parameters:
 
 ``` stan
 transformed parameters {
@@ -246,7 +249,7 @@ model {
 }
 ```
 
-In the Fisher information matrix, conventional coordinates $(\beta_c, u_1, \dots, u_J)$ have a $2$-dimensional likelihood nullspace (one constant shift for the intercept and one for the slope). Mapping $u = (H \otimes I_2)\,\mathrm{vec}(h_{\mathrm{raw}}^\top)$ removes both null directions. Whenever every group has the same within-group design cross-product $X_j^\top X_j = M_0$ (for example, a balanced clinical trial or panel design), the off-diagonal Fisher block $\mathcal{I}_{\mathrm{lik}}(\theta, h_{\mathrm{raw}})$ vanishes identically even when $\Sigma$ has strong intercept–slope correlation.
+In the Fisher information matrix, conventional coordinates $(\beta_c, u_1, \dots, u_J)$ have a 2-dimensional likelihood nullspace (intercept and slope parameter shifts). If we replace $u$ with $(H \otimes I_2)\,\mathrm{vec}(h_{\mathrm{raw}}^\top)$, both null directions are removed. Now, if within-group design matrix product $X_j^\top X_j = M_0$ is the same across all groups as is the case in most balanced designs, the off-diagonal block of the Fisher information matrix $\mathcal{I}_{\mathrm{lik}}(\theta, h_{\mathrm{raw}})$ becomes zero regardless of the correlation between intercept and slope parameters of the covariance matrix $\Sigma$.
 
 ### 3.2 Multiple Crossed Grouping Factors and Loewner Dominance
 
@@ -313,11 +316,11 @@ generated quantities {
 }
 ```
 
-When a multi-factor model also includes $q$ population regression coefficients (such as `(1 + x | g_1) + (1 | g_2)`), write the joint precision matrix of the population vector and the stacked group effects as $\begin{pmatrix} A & B \\ B^\top & D \end{pmatrix}$. Integrating out the group effects leaves the marginal population precision $\mathcal{I}_{\mathrm{eff}} = A - B D^{-1} B^\top$ (the Schur complement of $D$), where $A$ is the precision the population parameters would have if all group effects were known and $B D^{-1} B^\top$ is the information lost from estimating the group effects alongside them.
+In more general multi-factor models, let $q$ be the number of fixed regression parameters, such as in `(1 + x | g_1) + (1 | g_2)`. The joint precision matrix of fixed parameters and random effects can be partitioned as $\begin{pmatrix} A & B \\ B^\top & D \end{pmatrix}$. The marginal precision matrix of fixed effects is then given by the Schur complement of $D$, $\mathcal{I}_{\mathrm{eff}} = A - B D^{-1} B^\top$, where $A$ is the precision matrix of the fixed effects if the random effects were known, and $B D^{-1} B^\top$ is the precision matrix of the random effects.
 
-To compare two $q \times q$ information matrices $M_1$ and $M_2$, we use the **Loewner order** (or **Loewner dominance**, after @loewner1934): writing $M_1 \succeq M_2$ means that $M_1 - M_2$ is positive semidefinite—all eigenvalues of $M_1 - M_2$ are nonnegative, or equivalently $v^\top M_1 v \ge v^\top M_2 v$ for every contrast vector $v \in \mathbb{R}^q$. Unlike scalar summaries such as trace or determinant, Loewner dominance requires Fisher information to be at least as large along *every* linear combination of the population parameters simultaneously. When $M_1, M_2 \succ 0$ are precision matrices, $M_1 \succeq M_2$ is equivalent to $M_1^{-1} \preceq M_2^{-1}$, meaning every marginal variance $\operatorname{Var}(v^\top \theta)$ shrinks or stays the same and the Gaussian credible ellipsoid of $M_1$ sits inside that of $M_2$.
+To evaluate $M_1$ and $M_2$, both $q \times q$ information matrices, we use the Loewner order (defined by @loewner1934). $M_1 \succeq M_2$ is defined as $M_1 - M_2$ being positive semidefinite, i.e., all eigenvalues of $M_1 - M_2$ being non-negative. This is equivalent to saying $v^\top M_1 v \ge v^\top M_2 v$ for any contrast vector $v \in \mathbb{R}^q$. Information measure comparisons based on the trace or determinant require a comparison of the volume or total amount of information. With Loewner dominance we can make such statements on each linear combination of the parameters. If $M_1, M_2 \succ 0$ represent precision matrices, then $M_1 \succeq M_2$ implies $M_1^{-1} \preceq M_2^{-1}$. Thus the variance of $v^\top \theta$ decreases or remains the same, and the credible ellipsoid of $M_1$ is contained in the credible ellipsoid of $M_2$.
 
-Let $E = \operatorname{blockdiag}(E_1, \dots, E_F)$ collect the factor-wise Helmert bases ($E_f = H_{G_f} \otimes I_{M_f}$) and let $U_{\mathrm{mean}} = \operatorname{blockdiag}(\mathbf{1}_{G_1} \otimes I_{M_1}, \dots, \mathbf{1}_{G_F} \otimes I_{M_F})$ span the $F$ block-mean subspaces. Because $\operatorname{im}(E)$ and $\operatorname{im}(U_{\mathrm{mean}})$ are orthogonal complements in $\mathbb{R}^{\sum_f G_f M_f}$, $B_{\mathrm{s2z}} = B_{\mathrm{conv}} E$ and $D_{\mathrm{s2z}} = E^\top D_{\mathrm{conv}} E$ satisfy an exact $D_{\mathrm{conv}}$-orthogonal projection identity for *any* unbalanced cell counts and any positive-definite group precision $D_{\mathrm{conv}} \succ 0$:
+Let $E = \operatorname{blockdiag}(E_1, \dots, E_F)$ denote the factor-specific Helmert bases, where $E_f = H_{G_f} \otimes I_{M_f}$ and $U_{\mathrm{mean}} = \operatorname{blockdiag}(\mathbf{1}_{G_1} \otimes I_{M_1}, \dots, \mathbf{1}_{G_F} \otimes I_{M_F})$ defines the $F$ block-mean subspaces. Since $\operatorname{im}(E)$ and $\operatorname{im}(U_{\mathrm{mean}})$ are orthogonal complements in $\mathbb{R}^{\sum_f G_f M_f}$, then $B_{\mathrm{s2z}} = B_{\mathrm{conv}} E$ and $D_{\mathrm{s2z}} = E^\top D_{\mathrm{conv}} E$ satisfy a $D_{\mathrm{conv}}$-orthogonal projection identity, for any group precision matrix $D_{\mathrm{conv}} \succ 0$ and any unbalanced cell counts.
 
 $$
 B_{\mathrm{conv}} D_{\mathrm{conv}}^{-1} B_{\mathrm{conv}}^\top - B_{\mathrm{s2z}} D_{\mathrm{s2z}}^{-1} B_{\mathrm{s2z}}^\top
@@ -377,17 +380,17 @@ Furthermore, whenever the cross-factor cell Fisher weights are additively separa
 
 ### 3.3 Generalized Linear Models and Non-Gaussian Population Priors
 
-Moving from Gaussian outcomes to a generalized linear model (GLM) changes only the observation weight matrix. In hierarchical logistic regression,
+Hierarchical models based on logistic regressions, differ from Gaussian outcomes, in that weights in the GLM log-likelihood Hessian for $\eta$ are $\mathcal{W}(\eta)_{ii} = p_i(1 - p_i)$, where $p_i = \operatorname{logit}^{-1}(\eta_i)$.
 
 $$
-y_i \sim \operatorname{Bernoulli}\!\left(\operatorname{logit}^{-1}(\eta_i)\right), \qquad \eta_i = \alpha + a_{g[i]} + \beta x_i,
+y_i \sim \operatorname{Bernoulli}\!\left(\operatorname{logit}^{-1}(\eta_i)\right), \qquad \eta_i = \alpha + a_{g[i]} + \beta x_i.
 $$
 
-the log-likelihood Hessian with respect to $\eta$ is diagonal with weights $\mathcal{W}(\eta)_{ii} = p_i(1 - p_i)$, where $p_i = \operatorname{logit}^{-1}(\eta_i)$. Because the linear predictor $\eta = \theta\mathbf{1}_N + Z c + \beta x$ is algebraically identical in both parameterizations, every likelihood shift-nullspace and Loewner-dominance result from Section 3.2 carries over directly with $\mathcal{W}(\eta)$ in place of $\sigma_y^{-2} I_N$.
+As the algebraic form of the linear predictor is identical to that of hierarchical linear regression $\eta = \theta\mathbf{1}_N + Z c + \beta x$, all findings regarding likelihood shift nullspace and Loewner dominance described in Section 3.2 are applicable with $\mathcal{W}(\eta)$ replacing $\sigma_y^{-2} I_N$.
 
-A subtler question arises when the superpopulation intercept $\alpha$ carries a **non-Gaussian prior**—for example $\alpha \sim \operatorname{Logistic}(0, 1)$, which induces a uniform prior on the baseline probability $\operatorname{logit}^{-1}(\alpha) \sim \operatorname{Uniform}(0, 1)$. Now $\theta = \alpha + \bar{a}$ is the sum of a Logistic variable and a Normal variable $\bar{a} \sim \mathcal{N}(0, \tau^2 / J)$, which has no closed-form marginal density.
+A more complex scenario arises when the superpopulation intercept $\alpha$ has a non-Gaussian prior like $\alpha \sim \operatorname{Logistic}(0, 1)$. Then $\operatorname{logit}^{-1}(\alpha)$ has a uniform distribution on $(0,1)$. In this case $\theta = \alpha + \bar{a}$ is the sum of a Logistic and Normal variable $\bar{a} \sim \mathcal{N}(0, \tau^2 / J)$ which lacks a closed form density.
 
-We do not need a closed-form convolution to remove the likelihood ridge. Keep the scalar standardized mean $z_{\mathrm{mean}} \sim \mathcal{N}(0, 1)$ in `parameters`, reconstruct $\alpha = \theta - (\tau / \sqrt{J}) z_{\mathrm{mean}}$ to evaluate `alpha ~ logistic(0, 1)`, and pass only $\theta + c_{g[i]} + \beta x_i$ into the Bernoulli likelihood:
+We can remove the likelihood ridge without obtaining a closed form for the density. Let the standardized mean of the prior for $z_{\mathrm{mean}}$ be $0$, i.e. $z_{\mathrm{mean}} \sim \mathcal{N}(0, 1)$, and reconstruct $\alpha = \theta - (\tau / \sqrt{J}) z_{\mathrm{mean}}$ to evaluate the logistic prior. Then use $\theta + c_{g[i]} + \beta x_i$ to evaluate the likelihood function of the Bernoulli distribution.
 
 ``` stan
 parameters {
@@ -429,10 +432,10 @@ Instead of coupling $\alpha$ to all $J$ group effects through a high-precision d
 
 ### 3.4 Heavy-Tailed Group Effects, Varying Standard Deviations, and Louis's Identity
 
-What if groups do not share a single variance $\tau^2$? Two common models give each group $j$ its own Gaussian scale $a_j \mid s_j \sim \mathcal{N}(0, s_j^2)$:
+Suppose the groups have different variance $\tau^2$. Two alternative priors are commonly used to assign the variance of each group $j$, say $a_j \mid s_j \sim \mathcal{N}(0, s_j^2)$:
 
--   **Heavy-tailed Student-$t_\nu$ group effects**: writing $a_j \mid \omega_j, \tau \sim \mathcal{N}(0, \tau^2 \omega_j)$ with $\omega_j \sim \operatorname{Inv-Gamma}(\nu/2, \nu/2)$ gives $a_j \mid \tau \sim t_\nu(0, \tau)$ marginally while keeping the conditional prior Gaussian at every draw of $s_j = \tau\sqrt{\omega_j}$.
--   **Partially pooled group standard deviations**: modeling $\ell_j = \log s_j = \gamma + \lambda_\omega z_{\log s, j}$ with $\gamma \sim \mathcal{N}(\mu_\gamma, s_\gamma^2)$, $z_{\log s} \sim \mathcal{N}(0, I_J)$, and $\lambda_\omega \sim \mathcal{N}^+(0, s_\lambda^2)$ lets group variability itself vary across groups.
+- **Heavy-tailed Student-$t_\nu$ group effects**: writing $a_j \mid \omega_j, \tau \sim \mathcal{N}(0, \tau^2 \omega_j)$ with $\omega_j \sim \operatorname{Inv-Gamma}(\nu/2, \nu/2)$ gives $a_j \mid \tau \sim t_\nu(0, \tau)$ marginally while keeping the conditional prior Gaussian at every draw of $s_j = \tau\sqrt{\omega_j}$.
+- **Partially pooled group standard deviations**: modeling $\ell_j = \log s_j = \gamma + \lambda_\omega z_{\log s, j}$ with $\gamma \sim \mathcal{N}(\mu_\gamma, s_\gamma^2)$, $z_{\log s} \sim \mathcal{N}(0, I_J)$, and $\lambda_\omega \sim \mathcal{N}^+(0, s_\lambda^2)$ lets group variability itself vary across groups.
 
 When $s_1, \dots, s_J$ are unequal, $\bar{a}$ and $c_j = a_j - \bar{a}$ are **no longer independent in the prior**: $\operatorname{Cov}(a_j, \bar{a} \mid s) = s_j^2 / J$ depends on $j$, so high-variance groups pull $\bar{a}$ more than low-variance groups. Even so, the realized average $m = \bar{a}$ still enters $\alpha = \theta - m$ and $a_j = c_j + m$ quadratically in the log prior! Let $q_0 = s_0^{-2}$ be the intercept prior precision, $q_j = s_j^{-2} = e^{-2\ell_j}$ be group $j$'s prior precision, and $P = q_0 + \sum_{j=1}^J q_j = q_0 + q_\bullet$. Completing the square over $m$ gives
 
@@ -852,8 +855,8 @@ Marginalizing $\mu$ removes the $(J+2)$th parameter and drops the $\tau^{-3}$ gr
 
 Conditional on $\tau$, $\operatorname{diag}(1, \tau I_{J-1})$ rescales $h = \tau z$, so `scaled_s2z` and `non_centered_s2z` have the exact same conditional location correlation matrix at every $\tau$. Jointly with $\log\tau$, however, the two parameterizations split sharply across data regimes (Figure 6):
 
--   **Weak data (`Standard` Eight Schools, $\sigma_j \in [9, 18]$)**: the posterior supports $\tau \to 0$. In `scaled_s2z`, the $(h, h)$ block $H^\top W H + \tau^{-2} I_{J-1}$ still diverges like $\tau^{-2}$ along $J - 1 = 7$ contrast directions (producing 13 divergences across 8,000 draws), whereas `non_centered_s2z` bounds $\overline{\mathcal{G}}_{\eta,\eta}(\tau) = h_0(\tau) + \frac{J-1}{J}\tau^2 w_\bullet + \bar{\kappa}_{\eta\eta}(\tau)$ as $\tau \to 0$ and finishes with 0 divergences.
--   **Strong data (`Precise` Eight Schools, $\sigma_j / 10$, $\sigma_j \in [0.9, 1.8]$)**: select `Pair: non_centered` and `Axes: (eff₁, log τ)` in Figure 6. Conventional `scaled_conv` and `non_centered_conv` are trapped on the $(\mu, r)$ shift ridge (`full max|corr| = 0.964` and `0.924`; `μ` bulk ESS per 1,000 gradients is `3.41` and `3.65`). `non_centered_s2z` removes the $(\theta, z)$ ridge (`μ ESS/1k grad = 19.5`), yet its pointwise cross-block $\mathcal{G}^{\mathrm{nc,s2z}}_{\eta, z} = \tau^2 z^\top H^\top W H$ grows with $W$: precise data pin $\tau(Hz)_j \approx y_j - \bar{y}$, locking $(\log\tau, z_k)$ onto a multiplicative hyperbola (`full max|corr| = 0.928`, `τ ESS/1k grad = 3.62`). Physical `scaled_s2z` avoids both ridges (`full max|corr| = 0.253`, `μ ESS/1k grad = 123.5`—a 36× speedup over `scaled_conv`).
+- **Weak data (`Standard` Eight Schools, $\sigma_j \in [9, 18]$)**: the posterior supports $\tau \to 0$. In `scaled_s2z`, the $(h, h)$ block $H^\top W H + \tau^{-2} I_{J-1}$ still diverges like $\tau^{-2}$ along $J - 1 = 7$ contrast directions (producing 13 divergences across 8,000 draws), whereas `non_centered_s2z` bounds $\overline{\mathcal{G}}_{\eta,\eta}(\tau) = h_0(\tau) + \frac{J-1}{J}\tau^2 w_\bullet + \bar{\kappa}_{\eta\eta}(\tau)$ as $\tau \to 0$ and finishes with 0 divergences.
+- **Strong data (`Precise` Eight Schools, $\sigma_j / 10$, $\sigma_j \in [0.9, 1.8]$)**: select `Pair: non_centered` and `Axes: (eff₁, log τ)` in Figure 6. Conventional `scaled_conv` and `non_centered_conv` are trapped on the $(\mu, r)$ shift ridge (`full max|corr| = 0.964` and `0.924`; `μ` bulk ESS per 1,000 gradients is `3.41` and `3.65`). `non_centered_s2z` removes the $(\theta, z)$ ridge (`μ ESS/1k grad = 19.5`), yet its pointwise cross-block $\mathcal{G}^{\mathrm{nc,s2z}}_{\eta, z} = \tau^2 z^\top H^\top W H$ grows with $W$: precise data pin $\tau(Hz)_j \approx y_j - \bar{y}$, locking $(\log\tau, z_k)$ onto a multiplicative hyperbola (`full max|corr| = 0.928`, `τ ESS/1k grad = 3.62`). Physical `scaled_s2z` avoids both ridges (`full max|corr| = 0.253`, `μ ESS/1k grad = 123.5`—a 36× speedup over `scaled_conv`).
 
 ```{=html}
 <figure class="quarto-float quarto-float-fig figure" id="fig-regime-crossover">
@@ -925,7 +928,9 @@ $$
 
 Neither global S2Z endpoint fits all nine groups. Group 5 has a single observation ($n_5 = 1$, SE $= 10$), so `scaled_s2z` hits a $\tau \to 0$ funnel along that sparse contrast; Group 3 has $n_3 = 1000$ observations (SE $= 0.316$), so `non_centered_s2z` pins $\tau z_3 \approx \bar{y}_3 - \theta$ and stalls on a $(\log\tau, z_3)$ hyperbola.
 
-In the [StanCon 2024 tutorial](https://github.com/spinkney/hierarchical_model_tutorial/blob/main/slides/tutorial_presentation.qmd), I introduced a per-group **partially centered parameterization** controlled by a continuous weight $w_i \in [0, 1]$, where $w_i = 0$ is centered, $w_i = 1$ is non-centered, and $0 < w_i < 1$ interpolates smoothly between them:[^pcp]
+In the [StanCon 2024 tutorial](https://github.com/spinkney/hierarchical_model_tutorial/blob/main/slides/tutorial_presentation.qmd), I introduced a per-group **partially centered parameterization** controlled by a continuous weight $w_i \in [0, 1]$, where $w_i = 0$ is centered, $w_i = 1$ is non-centered, and $0 < w_i < 1$ interpolates smoothly between them:[^2]
+
+[^2]: @papaspiliopoulos:2003 introduced partially non-centered coordinates by weighting $\mu$ alone, without rescaling the denominator by $\tau(1 - w_i) + w_i$ or deriving the implied latent scale needed in Stan; @papaspiliopoulos2007 analyzed general linear partial non-centering on unconstrained group effects without a zero-sum subspace constraint.
 
 $$
 \chi_i \sim \mathcal{N}\!\big[\mu(1 - w_i),\; \tau(1 - w_i) + w_i\big],
@@ -942,8 +947,6 @@ $$
 \frac{\mu w_i + \tau \chi_i}{\tau(1 - w_i) + w_i} &\sim \mathcal{N}(\mu, \tau).
 \end{aligned}
 $$
-
-[^pcp]: @papaspiliopoulos:2003 introduced partially non-centered coordinates by weighting $\mu$ alone, without rescaling the denominator by $\tau(1 - w_i) + w_i$ or deriving the implied latent scale needed in Stan; @papaspiliopoulos2007 analyzed general linear partial non-centering on unconstrained group effects without a zero-sum subspace constraint.
 
 Combining this denominator $d_i(\tau) = \tau(1 - w_i) + w_i$ with `sum_to_zero_constrain()` requires one extra step. Sweeping the realized group mean into $\theta = \mu + \bar{a}$ removes the $\mu(1 - w_i)$ location shift, leaving $u = \text{sum\_to\_zero\_constrain}(z_{\mathrm{raw}}) \in \mathbb{R}^J$ for $z_{\mathrm{raw}} \in \mathbb{R}^{J-1}$. When the weights $w_1, \dots, w_J$ differ across groups, dividing $u$ componentwise by $d(\tau)$ breaks the zero-sum condition because $\sum_{i=1}^J u_i / d_i(\tau) \ne 0$. Subtracting the arithmetic mean of $u \oslash d(\tau)$ restores exact zero sum while keeping $\tau$ out of the denominator when warmup visits $\tau \to 0$:
 
@@ -997,7 +1000,7 @@ model {
 Running `scaled_s2z` ($w \equiv 0$), `non_centered_s2z` ($w \equiv 1$), and `partial_s2z` ($w = w_{\mathrm{DL}}$) in CmdStan 2.40.0 on the $J = 9$, $n = (10, 5, 1000, 10, 1, 5, 100, 10, 5)$, $\sigma = 10$ design (4 chains $\times$ 2,000 post-warmup draws, `adapt_delta = 0.80`) confirms the behavior across both small and moderate between-group variation:
 
 | True $\tau$ (pilot $\hat{\tau}_{\mathrm{DL}}$) | Model | Divergences | Leapfrogs / draw | `τ` ESS / 1k grads | `θ` ESS / 1k grads | Min ESS / 1k grads |
-|:---|:---|---:|---:|---:|---:|---:|
+|:---------|:---------|---------:|---------:|---------:|---------:|---------:|
 | $\tau = 0.50$ ($\hat{\tau}_{\mathrm{DL}} = 0.50$) | `scaled_s2z` ($w \equiv 0$) | 57 | 30.0 | 0.43 | 10.31 | 0.43 |
 | $\tau = 0.50$ ($\hat{\tau}_{\mathrm{DL}} = 0.50$) | `non_centered_s2z` ($w \equiv 1$) | 29 | 26.5 | 11.29 | 11.24 | 11.24 |
 | $\tau = 0.50$ ($\hat{\tau}_{\mathrm{DL}} = 0.50$) | `partial_s2z` ($w = w_{\mathrm{DL}}$) | **0** | **15.6** | **35.89** | **29.36** | **29.36** |
@@ -1012,7 +1015,7 @@ At $\tau_{\mathrm{true}} = 0.50$, $w_{\mathrm{DL}}$ assigns $w_3 = 0.286$ to the
 In `lean/S2ZFisher/`, 55 theorems formalize the algebraic, Fisher-information, Louis missing-information, and partial-centering identities in Lean `4.34.0` against Mathlib `v4.34.0`, checked with `check_proofs.py` to ensure zero compiler warnings, zero `sorry`s, and only Lean's standard foundational axioms (`propext`, `Classical.choice`, `Quot.sound`):
 
 | Lean 4 Module | Count | Verified Results |
-|:---|---:|:---|
+|:-----------------------|-----------------------:|:-----------------------|
 | `S2ZFisher.HelmertBasis` | 13 | Centering projector $P_G^2 = P_G$, $\operatorname{tr}(P_G) = G-1$; isometric Helmert map $\mathbf{1}^\top H = 0$, $H^\top H = I$, $H H^\top = P_G$, $[H, G^{-1/2}\mathbf{1}] \in O(G)$; Kronecker $(H \otimes I_K)$ mean/contrast split |
 | `S2ZFisher.EightSchools` | 11 | Schur-complement identity `centered_conv` $\to$ `centered_s2z`; $P_{\mathrm{cent,s2z},ij} < 0$ under equal weights; shift nullvectors of `conv` vs positive definiteness and balanced diagonalization of `scaled_s2z` & `non_centered_s2z`; $\tau$-curvature reduction |
 | `S2ZFisher.BrmsGeneral` | 9 | Centered design matching $\tilde{X} H_x = Z U$; multi-factor predictor invariance; $(\sum_f M_f)$-dim shift nullspace vs range preservation; balanced & additively separable Cox–Reid orthogonality; explicit $z_{\mathrm{mean}}$ likelihood decoupling; Sherman–Morrison rank-one precision inverse |
@@ -1022,7 +1025,7 @@ In `lean/S2ZFisher/`, 55 theorems formalize the algebraic, Fisher-information, L
 Putting the analytic regimes and empirical benchmarks together gives a compact guide for choosing coordinates:
 
 | Regime / Model Structure | Parameterization | Fisher Geometry |
-|:---|:---|:---|
+|:-----------------------|:-----------------------|:-----------------------|
 | Weak group data ($\sigma_j \gg \tau$ or $\tau \to 0$) | `non_centered_s2z` (`tau * sum_to_zero_constrain(z)`) | Bounded $\log\tau$ Fisher curvature $(1 - J^{-1})\tau^2 w_\bullet$ avoids the $\tau^{-2}$ funnel while reducing $(\theta, z)$ cross-information |
 | Moderate-to-strong group data ($\sigma_j \lesssim \tau$) | `scaled_s2z` (`sum_to_zero_constrain(h)` in predictor, whitened in prior) | Removes the $(\beta, u)$ shift ridge without introducing `non_centered_s2z`'s strong-data $(\log\tau, z)$ hyperbola; diagonalizes when balanced |
 | Mixed sparse and dense groups ($n_j$ spanning orders of magnitude) | `partial_s2z` ($d_j = \tau(1 - w_j) + w_j$, $w_j = (1 + \hat{\tau}^2 j_j)^{-1}$) | Interpolates per group between `non_centered_s2z` on sparse cells and `scaled_s2z` on dense cells with restricted Jacobian $-\sum_j \log d_j + \log \bar{d}$ |
@@ -1040,7 +1043,7 @@ Every sampling bottleneck we removed in Sections 2–4 was diagnosed and fixed w
 If frequentist Fisher geometry already tells us how to orthogonalize these models, why run HMC at all instead of stopping at restricted maximum likelihood (`lme4::lmer`), Laplace approximation (`lme4::glmer`), or plug-in empirical Bayes? Optimization-based estimators summarize a model around a mode plus local curvature, whereas posterior expectations and predictive intervals depend on probability mass—density multiplied by volume—which concentrates in the typical set [@betancourt2017conceptual]. Running `R 4.5.2` (`lme4 2.0.6`) alongside `CmdStan 2.40.0` on the four model families from this post shows directly where those frequentist estimates miss the typical set (Figure 7):
 
 | Model & Dataset | Frequentist Call (`R 4.5.2` / `lme4 2.0.6`) | Frequentist Estimate & Diagnostic | Bayesian S2Z (`CmdStan 2.40.0`, `0` div) |
-|:---|:---|:---|:---|
+|:-----------------|:-----------------|:-----------------|:-----------------|
 | Eight Schools ($J = 8$, Section 4) | `optimize()` on exact Gaussian ML & REML log-likelihoods | $\hat{\tau}_{\mathrm{MLE}} = 0.000$, $\hat{\tau}_{\mathrm{REML}} = 0.000$ ($Q = 4.71$, $\mathrm{df} = 7$); School 1 EB $= 7.69$ $[0.99, 14.38]$ | $\mathbb{E}[\tau \mid y] = 3.60$, $\log\tau$ mode $= 3.78$, $90\%$ $[0.24, 9.84]$; School 1 $= 6.12$ $[-1.55, 15.82]$ |
 | Mixed Counts ($J = 9$, $n_5 = 1$, $\tau_{\mathrm{true}} = 0.50$, Section 4.3) | `lmer(y ~ 1 + (1 | g))` (`ML` & `REML`) + `ranef(condVar = TRUE)` | `ML`: $\hat{\tau} = 0.000$ (`boundary (singular) fit`); `REML`: $\hat{\tau} = 0.374$ ($90\%$ prof $[0, 1.19]$), $\alpha_5$ EB $= 2.62$ $[1.69, 3.54]$ | `partial_s2z`: $\mathbb{E}[\tau \mid y] = 1.26$ $[0.10, 3.42]$; $\alpha_5 = 2.45$ $[-0.64, 5.14]$ ($3.1\times$ wider) |
 | Varying Slopes ($J = 10$, $\rho_{\mathrm{true}} = -0.50$, $\sigma_y = 1.5$, Section 3.1) | `lmer(y ~ 1 + x_c + (1 + x_c | g), REML = TRUE)` | `isSingular == TRUE` in **46 / 100** replications; Seed 1002 hits $\hat{\rho}_{\mathrm{REML}} = -1.000$, $\hat{\tau}_{\mathrm{slp}} = 0.432$ | `non_centered_s2z`: interior typical set $\mathbb{E}[\rho \mid y] = -0.33$, $90\%$ $\rho \in [-0.87, +0.43]$, $\mathbb{E}[\tau_{\mathrm{slp}} \mid y] = 0.44$ |
