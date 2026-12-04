@@ -103,7 +103,7 @@ div.csl-indent {
 <link href="../../site_libs/quarto-html/quarto-syntax-highlighting-95a4cf149630f2346bef48ad5c5619c9.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../../site_libs/bootstrap/bootstrap-f2383e942e19fe02ab2cad575f3ae4dd.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-f1d75d36081d08d783f11f4fcb1c86ed.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -266,7 +266,7 @@ window.Quarto = {
 
 <section id="introduction" class="level2">
 <h2 class="anchored" data-anchor-id="introduction">1. Introduction</h2>
-<p>WeftMC is a C++17 and Python library built on one idea: fit a variational approximation to the posterior first, measure how good it is, and let that measurement choose the sampler. It evaluates Stan models in memory through BridgeStan <span class="citation" data-cites="roualdes2023">(<a href="#ref-roualdes2023" role="doc-biblioref">Roualdes et al. 2023</a>)</span> and also accepts targets written in Python. It has two pipelines.</p>
+<p><a href="https://github.com/spinkney/WeftMC">WeftMC</a> is a C++17 and Python library built on one idea: fit a variational approximation to the posterior first, measure how good it is, and let that measurement choose the sampler. It evaluates Stan models in memory through BridgeStan <span class="citation" data-cites="roualdes2023">(<a href="#ref-roualdes2023" role="doc-biblioref">Roualdes et al. 2023</a>)</span> and also accepts targets written in Python. It has two pipelines.</p>
 <p><strong>Markov chain Monte Carlo (<code>weftmc.sample</code>).</strong> Each chain fits its own <em>warp</em>: an invertible map <span class="math inline">\(x = T_c(z)\)</span> that carries a simple reference distribution in <span class="math inline">\(z\)</span> onto an approximation of the posterior in <span class="math inline">\(x\)</span>. The chain scores its warp with the Pareto-smoothed importance sampling (PSIS) shape estimate <span class="math inline">\(\hat{k}_c\)</span> <span class="citation" data-cites="zhang2009 vehtari2024">(<a href="#ref-zhang2009" role="doc-biblioref">Zhang and Stephens 2009</a>; <a href="#ref-vehtari2024" role="doc-biblioref">Vehtari et al. 2024</a>)</span>, which measures how heavy the right tail of the importance ratios between posterior and approximation is. If <span class="math inline">\(\hat{k}_c &lt; 0.5\)</span>, the warp is accurate enough to serve as a proposal distribution, and the chain runs batched multiple-try Metropolis with exact evaluation of the target. If <span class="math inline">\(\hat{k}_c \ge 0.5\)</span>, the warp leaves part of the posterior mass out of reach, and the chain uses symplectic or harmonic-split trajectory sampling in the warped space instead. Chains share no information during adaptation, so the split rank-normalized <span class="math inline">\(\widehat{R}\)</span> <span class="citation" data-cites="vehtari2021">(<a href="#ref-vehtari2021" role="doc-biblioref">Vehtari et al. 2021</a>)</span> remains a valid convergence monitor.</p>
 <p><strong>Standalone variational inference and structural diagnostics (<code>weftmc.fit_vi</code>, <code>weftmc.diagnose</code>).</strong> <code>fit_vi</code> fits an <span class="math inline">\(O(dr)\)</span> Gaussian or triangular approximation, for <span class="math inline">\(d\)</span> parameters and a rank-<span class="math inline">\(r\)</span> factor, with no MCMC. It runs on multi-threaded BridgeStan models or on mini-batch streams over large <span class="math inline">\(N\)</span>. <code>diagnose</code> reads the fitted precision factor and the parameter constraints and reports what is wrong with the geometry: collinearity ridges, partial-centering weights, funnel couplings, and lever-arm distortions from nonlinear links or boundaries.</p>
 <p>The name comes from weaving: a Monte Carlo sample is the weft drawn across a variational warp <span class="citation" data-cites="parno2018 hoffman2019">(<a href="#ref-parno2018" role="doc-biblioref">Parno and Marzouk 2018</a>; <a href="#ref-hoffman2019" role="doc-biblioref">Hoffman et al. 2019</a>)</span>.</p>
@@ -2436,7 +2436,7 @@ Table&nbsp;5: Baseline vs advisor-reparameterized SIR benchmarks (<code>sir-benc
 <td style="text-align: left;">WeftMC sample (cold)</td>
 <td style="text-align: left;">Baseline</td>
 <td style="text-align: right;">9.10</td>
-<td style="text-align: left;">pnuts</td>
+<td style="text-align: left;">nuts</td>
 <td style="text-align: right;">1.0043</td>
 <td style="text-align: right;">144.8</td>
 <td style="text-align: right;">1.996 (0.024)</td>
@@ -2556,7 +2556,7 @@ Table&nbsp;5: Baseline vs advisor-reparameterized SIR benchmarks (<code>sir-benc
 <td style="text-align: left;">WeftMC sample (cold)</td>
 <td style="text-align: left;">Baseline</td>
 <td style="text-align: right;">27.86</td>
-<td style="text-align: left;">pnuts (k=1.07)</td>
+<td style="text-align: left;">nuts (k=1.07)</td>
 <td style="text-align: right;">1.0395</td>
 <td style="text-align: right;">3.6</td>
 <td style="text-align: right;">2.021 (0.215)</td>
@@ -2568,7 +2568,7 @@ Table&nbsp;5: Baseline vs advisor-reparameterized SIR benchmarks (<code>sir-benc
 <td style="text-align: left;">WeftMC sample (VI-warm)</td>
 <td style="text-align: left;">Baseline</td>
 <td style="text-align: right;">17.86</td>
-<td style="text-align: left;">pnuts (k=0.99)</td>
+<td style="text-align: left;">nuts (k=0.99)</td>
 <td style="text-align: right;">1.0217</td>
 <td style="text-align: right;">13.1</td>
 <td style="text-align: right;">1.993 (0.205)</td>
@@ -2580,7 +2580,7 @@ Table&nbsp;5: Baseline vs advisor-reparameterized SIR benchmarks (<code>sir-benc
 <td style="text-align: left;">WeftMC sample (cold)</td>
 <td style="text-align: left;">Reparam</td>
 <td style="text-align: right;">3.28</td>
-<td style="text-align: left;">pnuts (k=0.93)</td>
+<td style="text-align: left;">nuts (k=0.93)</td>
 <td style="text-align: right;">1.0011</td>
 <td style="text-align: right;">355.3</td>
 <td style="text-align: right;">1.989 (0.231)</td>

@@ -23,7 +23,7 @@
 
 <section id="introduction" class="level2">
 <h2 class="anchored" data-anchor-id="introduction">1. Introduction</h2>
-<p>WeftMC is a C++17 and Python library built on one idea: fit a variational approximation to the posterior first, measure how good it is, and let that measurement choose the sampler. It evaluates Stan models in memory through BridgeStan <span class="citation" data-cites="roualdes2023">(Roualdes et al. 2023)</span> and also accepts targets written in Python. It has two pipelines.</p>
+<p><a href="https://github.com/spinkney/WeftMC">WeftMC</a> is a C++17 and Python library built on one idea: fit a variational approximation to the posterior first, measure how good it is, and let that measurement choose the sampler. It evaluates Stan models in memory through BridgeStan <span class="citation" data-cites="roualdes2023">(Roualdes et al. 2023)</span> and also accepts targets written in Python. It has two pipelines.</p>
 <p><strong>Markov chain Monte Carlo (<code>weftmc.sample</code>).</strong> Each chain fits its own <em>warp</em>: an invertible map <img src="https://latex.codecogs.com/png.latex?x%20=%20T_c(z)"> that carries a simple reference distribution in <img src="https://latex.codecogs.com/png.latex?z"> onto an approximation of the posterior in <img src="https://latex.codecogs.com/png.latex?x">. The chain scores its warp with the Pareto-smoothed importance sampling (PSIS) shape estimate <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D_c"> <span class="citation" data-cites="zhang2009 vehtari2024">(Zhang and Stephens 2009; Vehtari et al. 2024)</span>, which measures how heavy the right tail of the importance ratios between posterior and approximation is. If <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D_c%20%3C%200.5">, the warp is accurate enough to serve as a proposal distribution, and the chain runs batched multiple-try Metropolis with exact evaluation of the target. If <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D_c%20%5Cge%200.5">, the warp leaves part of the posterior mass out of reach, and the chain uses symplectic or harmonic-split trajectory sampling in the warped space instead. Chains share no information during adaptation, so the split rank-normalized <img src="https://latex.codecogs.com/png.latex?%5Cwidehat%7BR%7D"> <span class="citation" data-cites="vehtari2021">(Vehtari et al. 2021)</span> remains a valid convergence monitor.</p>
 <p><strong>Standalone variational inference and structural diagnostics (<code>weftmc.fit_vi</code>, <code>weftmc.diagnose</code>).</strong> <code>fit_vi</code> fits an <img src="https://latex.codecogs.com/png.latex?O(dr)"> Gaussian or triangular approximation, for <img src="https://latex.codecogs.com/png.latex?d"> parameters and a rank-<img src="https://latex.codecogs.com/png.latex?r"> factor, with no MCMC. It runs on multi-threaded BridgeStan models or on mini-batch streams over large <img src="https://latex.codecogs.com/png.latex?N">. <code>diagnose</code> reads the fitted precision factor and the parameter constraints and reports what is wrong with the geometry: collinearity ridges, partial-centering weights, funnel couplings, and lever-arm distortions from nonlinear links or boundaries.</p>
 <p>The name comes from weaving: a Monte Carlo sample is the weft drawn across a variational warp <span class="citation" data-cites="parno2018 hoffman2019">(Parno and Marzouk 2018; Hoffman et al. 2019)</span>.</p>
@@ -8691,7 +8691,7 @@ Table&nbsp;5: Baseline vs advisor-reparameterized SIR benchmarks (<code>sir-benc
 <td style="text-align: left;">WeftMC sample (cold)</td>
 <td style="text-align: left;">Baseline</td>
 <td style="text-align: right;">9.10</td>
-<td style="text-align: left;">pnuts</td>
+<td style="text-align: left;">nuts</td>
 <td style="text-align: right;">1.0043</td>
 <td style="text-align: right;">144.8</td>
 <td style="text-align: right;">1.996 (0.024)</td>
@@ -8811,7 +8811,7 @@ Table&nbsp;5: Baseline vs advisor-reparameterized SIR benchmarks (<code>sir-benc
 <td style="text-align: left;">WeftMC sample (cold)</td>
 <td style="text-align: left;">Baseline</td>
 <td style="text-align: right;">27.86</td>
-<td style="text-align: left;">pnuts (k=1.07)</td>
+<td style="text-align: left;">nuts (k=1.07)</td>
 <td style="text-align: right;">1.0395</td>
 <td style="text-align: right;">3.6</td>
 <td style="text-align: right;">2.021 (0.215)</td>
@@ -8823,7 +8823,7 @@ Table&nbsp;5: Baseline vs advisor-reparameterized SIR benchmarks (<code>sir-benc
 <td style="text-align: left;">WeftMC sample (VI-warm)</td>
 <td style="text-align: left;">Baseline</td>
 <td style="text-align: right;">17.86</td>
-<td style="text-align: left;">pnuts (k=0.99)</td>
+<td style="text-align: left;">nuts (k=0.99)</td>
 <td style="text-align: right;">1.0217</td>
 <td style="text-align: right;">13.1</td>
 <td style="text-align: right;">1.993 (0.205)</td>
@@ -8835,7 +8835,7 @@ Table&nbsp;5: Baseline vs advisor-reparameterized SIR benchmarks (<code>sir-benc
 <td style="text-align: left;">WeftMC sample (cold)</td>
 <td style="text-align: left;">Reparam</td>
 <td style="text-align: right;">3.28</td>
-<td style="text-align: left;">pnuts (k=0.93)</td>
+<td style="text-align: left;">nuts (k=0.93)</td>
 <td style="text-align: right;">1.0011</td>
 <td style="text-align: right;">355.3</td>
 <td style="text-align: right;">1.989 (0.231)</td>

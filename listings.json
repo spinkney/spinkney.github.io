@@ -1,14 +1,6 @@
 [
   {
-    "listing": "/quantile-reg-series.html",
-    "items": [
-      "/posts/post-2-quantile-reg-series/post-2-quantile-reg-part-III/quantile-reg-part-III.html",
-      "/posts/post-2-quantile-reg-series/post-2-quantile-reg-part-II/quantile-reg-part-II.html",
-      "/posts/post-2-quantile-reg-series/post-2-quantile-reg-part-I/quantile-reg.html"
-    ]
-  },
-  {
-    "listing": "/index.html",
+    "listing": "/rss.html",
     "items": [
       "/posts/post-14-weftmc/weftmc-rewrite.html",
       "/posts/post-13-s2z-fisher-geometry/s2z-fisher-geometry.html",
@@ -24,7 +16,15 @@
     ]
   },
   {
-    "listing": "/rss.html",
+    "listing": "/quantile-reg-series.html",
+    "items": [
+      "/posts/post-2-quantile-reg-series/post-2-quantile-reg-part-III/quantile-reg-part-III.html",
+      "/posts/post-2-quantile-reg-series/post-2-quantile-reg-part-II/quantile-reg-part-II.html",
+      "/posts/post-2-quantile-reg-series/post-2-quantile-reg-part-I/quantile-reg.html"
+    ]
+  },
+  {
+    "listing": "/index.html",
     "items": [
       "/posts/post-14-weftmc/weftmc-rewrite.html",
       "/posts/post-13-s2z-fisher-geometry/s2z-fisher-geometry.html",
