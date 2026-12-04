@@ -28,7 +28,7 @@ format:
 
 ## 1. Introduction
 
-WeftMC is a C++17 and Python library built on one idea: fit a variational approximation to the posterior first, measure how good it is, and let that measurement choose the sampler. It evaluates Stan models in memory through BridgeStan [@roualdes2023] and also accepts targets written in Python. It has two pipelines.
+[WeftMC](https://github.com/spinkney/WeftMC) is a C++17 and Python library built on one idea: fit a variational approximation to the posterior first, measure how good it is, and let that measurement choose the sampler. It evaluates Stan models in memory through BridgeStan [@roualdes2023] and also accepts targets written in Python. It has two pipelines.
 
 **Markov chain Monte Carlo (`weftmc.sample`).** Each chain fits its own *warp*: an invertible map $x = T_c(z)$ that carries a simple reference distribution in $z$ onto an approximation of the posterior in $x$. The chain scores its warp with the Pareto-smoothed importance sampling (PSIS) shape estimate $\hat{k}_c$ [@zhang2009; @vehtari2024], which measures how heavy the right tail of the importance ratios between posterior and approximation is. If $\hat{k}_c < 0.5$, the warp is accurate enough to serve as a proposal distribution, and the chain runs batched multiple-try Metropolis with exact evaluation of the target. If $\hat{k}_c \ge 0.5$, the warp leaves part of the posterior mass out of reach, and the chain uses symplectic or harmonic-split trajectory sampling in the warped space instead. Chains share no information during adaptation, so the split rank-normalized $\widehat{R}$ [@vehtari2021] remains a valid convergence monitor.
 

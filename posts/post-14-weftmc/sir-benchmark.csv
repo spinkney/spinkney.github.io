@@ -5,7 +5,7 @@ Full 15d (n=100),CmdStan Pathfinder (4p),Baseline (sir.stan),55.926,L-BFGS + PSI
 Full 15d (n=100),CmdStan Pathfinder (4p),Reparam (sir_reparam.stan),0.537,L-BFGS + PSIS,NA,NA,NA,2.000 (0.024),0.494 (0.004),4.04 (0.06),NA
 Full 15d (n=100),CmdStan NUTS (0.80),Baseline (sir.stan),4.823,NUTS (0 div),1.0036,564.5,117.0,1.997 (0.024),0.494 (0.004),4.04 (0.06),NA
 Full 15d (n=100),CmdStan NUTS (0.80),Reparam (sir_reparam.stan),2.536,NUTS (0 div),1.0014,1002.1,395.2,1.996 (0.023),0.494 (0.004),4.04 (0.06),NA
-Full 15d (n=100),WeftMC sample (cold),Baseline (sir.stan),9.1,pnuts,1.0043,1317.9,144.8,1.996 (0.024),0.494 (0.004),4.04 (0.06),NA
+Full 15d (n=100),WeftMC sample (cold),Baseline (sir.stan),9.1,nuts,1.0043,1317.9,144.8,1.996 (0.024),0.494 (0.004),4.04 (0.06),NA
 Full 15d (n=100),WeftMC sample (VI-warm),Baseline (sir.stan),2.05,variational_mtm (k=0.38),1.0007,1689.8,824.2,1.996 (0.023),0.494 (0.004),4.04 (0.06),NA
 Full 15d (n=100),WeftMC sample (cold),Reparam (sir_reparam.stan),2.14,variational_mtm (k=0.30),1.0004,1809.6,845.8,1.997 (0.024),0.494 (0.004),4.04 (0.06),NA
 Pre-Peak 5d (n=30),WeftMC VI (fit_vi),Baseline (sir-pred.stan),0.054,k_hat = 5.01 (0.1% ESS),NA,NA,NA,0.850 (0.009),0.032 (0.002),27.1 (2.00),474.05 (5.7%)
@@ -15,6 +15,6 @@ Pre-Peak 5d (n=30),CmdStan Pathfinder (4p),Reparam (sir_pred_reparam.stan),0.325
 Pre-Peak 5d (n=30),CmdStan NUTS (0.80),Baseline (sir-pred.stan),10.814,NUTS (Rhat > 1.01),1.019,252.6,23.4,1.985 (0.239),0.497 (0.172),4.50 (1.98),14.20 (98.6%)
 Pre-Peak 5d (n=30),CmdStan NUTS (0.98),Baseline (sir-pred.stan),12.289,NUTS (Novik 0.98),1.005,247.0,20.1,1.990 (0.242),0.502 (0.173),4.47 (1.95),14.11 (98.6%)
 Pre-Peak 5d (n=30),CmdStan NUTS (0.80),Reparam (sir_pred_reparam.stan),0.904,NUTS (0 div),1.0021,406.9,450.2,1.985 (0.239),0.499 (0.172),4.50 (2.05),14.01 (98.6%)
-Pre-Peak 5d (n=30),WeftMC sample (cold),Baseline (sir-pred.stan),27.865,pnuts (k=1.07),1.0395,99.7,3.6,2.021 (0.215),0.526 (0.152),4.19 (1.18),15.44 (98.6%)
-Pre-Peak 5d (n=30),WeftMC sample (VI-warm),Baseline (sir-pred.stan),17.864,pnuts (k=0.99),1.0217,234.2,13.1,1.993 (0.205),0.504 (0.146),4.30 (1.29),14.04 (98.6%)
-Pre-Peak 5d (n=30),WeftMC sample (cold),Reparam (sir_pred_reparam.stan),3.281,pnuts (k=0.93),1.0011,1165.9,355.3,1.989 (0.231),0.500 (0.167),4.46 (1.88),14.40 (98.6%)
+Pre-Peak 5d (n=30),WeftMC sample (cold),Baseline (sir-pred.stan),27.865,nuts (k=1.07),1.0395,99.7,3.6,2.021 (0.215),0.526 (0.152),4.19 (1.18),15.44 (98.6%)
+Pre-Peak 5d (n=30),WeftMC sample (VI-warm),Baseline (sir-pred.stan),17.864,nuts (k=0.99),1.0217,234.2,13.1,1.993 (0.205),0.504 (0.146),4.30 (1.29),14.04 (98.6%)
+Pre-Peak 5d (n=30),WeftMC sample (cold),Reparam (sir_pred_reparam.stan),3.281,nuts (k=0.93),1.0011,1165.9,355.3,1.989 (0.231),0.500 (0.167),4.46 (1.88),14.40 (98.6%)
