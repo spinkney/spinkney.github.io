@@ -1,0 +1,81 @@
+model,method,state,drift_mean,drift_sd,diff_mean,diff_sd
+d10,juliaFit (Full + Hessian),1,-0.3034,0.1097,0.2781,0.075
+d10,juliaFit (Full + Hessian),2,-0.2616,0.1312,0.2795,0.0728
+d10,juliaFit (Full + Hessian),3,-0.3573,0.2527,0.2463,0.109
+d10,juliaFit (Full + Hessian),4,-0.3509,0.1551,0.2854,0.0874
+d10,juliaFit (Full + Hessian),5,-0.338,0.1174,0.2903,0.0807
+d10,juliaFit (Full + Hessian),6,-0.3972,0.2115,0.3897,0.1079
+d10,juliaFit (Full + Hessian),7,-0.4771,0.1863,0.3904,0.1115
+d10,juliaFit (Full + Hessian),8,-0.4766,0.3254,0.3966,0.2146
+d10,juliaFit (Full + Hessian),9,-0.3792,0.1259,0.3135,0.0817
+d10,juliaFit (Full + Hessian),10,-0.3243,0.1374,0.2679,0.0757
+d10,Weft SVRG (ctsm.stan),1,-5.6743,0.5029,0.2897,0.1218
+d10,Weft SVRG (ctsm.stan),2,-4.9985,0.6927,0.2276,0.1171
+d10,Weft SVRG (ctsm.stan),3,-4.7193,0.3886,0.2522,0.0963
+d10,Weft SVRG (ctsm.stan),4,-5.8543,0.4309,0.2255,0.1131
+d10,Weft SVRG (ctsm.stan),5,-5.7718,0.5497,0.1918,0.0775
+d10,Weft SVRG (ctsm.stan),6,-5.3559,0.45,0.2601,0.1258
+d10,Weft SVRG (ctsm.stan),7,-4.9931,0.6497,0.2301,0.0681
+d10,Weft SVRG (ctsm.stan),8,-5.3292,0.3709,0.3162,0.1117
+d10,Weft SVRG (ctsm.stan),9,-5.0096,0.4962,0.3892,0.1675
+d10,Weft SVRG (ctsm.stan),10,-5.1695,0.4914,0.2338,0.0778
+d10,Weft SVRG (reparam),1,-1.6229,0.1154,0.3129,0.0479
+d10,Weft SVRG (reparam),2,-1.4437,0.0983,0.0994,0.0312
+d10,Weft SVRG (reparam),3,-1.0759,0.0654,0.1454,0.0359
+d10,Weft SVRG (reparam),4,-0.9912,0.066,0.0623,0.0112
+d10,Weft SVRG (reparam),5,-1.471,0.066,0.0771,0.0393
+d10,Weft SVRG (reparam),6,-1.1467,0.0613,0.1751,0.0375
+d10,Weft SVRG (reparam),7,-0.9957,0.063,0.3079,0.05
+d10,Weft SVRG (reparam),8,-1.1528,0.0994,0.2558,0.0517
+d10,Weft SVRG (reparam),9,-0.7906,0.0791,0.1151,0.0274
+d10,Weft SVRG (reparam),10,-0.9516,0.0607,0.2048,0.046
+d10,Weft WAIVES 8ch (reparam),1,-1.1608,0.1107,0.269,0.03
+d10,Weft WAIVES 8ch (reparam),2,-1.1233,0.1308,0.084,0.0269
+d10,Weft WAIVES 8ch (reparam),3,-0.9955,0.0417,0.1716,0.0256
+d10,Weft WAIVES 8ch (reparam),4,-0.9783,0.1036,0.0408,0.0077
+d10,Weft WAIVES 8ch (reparam),5,-1.178,0.0466,0.074,0.0166
+d10,Weft WAIVES 8ch (reparam),6,-1.0689,0.0413,0.1402,0.0261
+d10,Weft WAIVES 8ch (reparam),7,-0.8378,0.0754,0.3118,0.0347
+d10,Weft WAIVES 8ch (reparam),8,-0.846,0.0609,0.249,0.0735
+d10,Weft WAIVES 8ch (reparam),9,-0.6056,0.0475,0.0749,0.0172
+d10,Weft WAIVES 8ch (reparam),10,-0.897,0.0753,0.1447,0.022
+nl10,juliaFit (Full + Hessian),1,-0.7766,0.1373,0.672,0.0945
+nl10,juliaFit (Full + Hessian),2,-0.7382,0.1,0.5557,0.1103
+nl10,juliaFit (Full + Hessian),3,-0.7789,0.1352,0.5711,0.0937
+nl10,juliaFit (Full + Hessian),4,-0.7611,0.1206,0.634,0.109
+nl10,juliaFit (Full + Hessian),5,-0.7255,0.1128,0.7032,0.0911
+nl10,juliaFit (Full + Hessian),6,-0.7576,0.1406,0.7628,0.1271
+nl10,juliaFit (Full + Hessian),7,-0.7565,0.105,0.6724,0.0818
+nl10,juliaFit (Full + Hessian),8,-0.7296,0.1246,0.6984,0.1135
+nl10,juliaFit (Full + Hessian),9,-0.7312,0.0897,0.6296,0.0825
+nl10,juliaFit (Full + Hessian),10,-0.7167,0.1037,0.6704,0.0963
+nl10,Weft SVRG (ctsm.stan),1,-1.6856,0.08,0.7037,0.041
+nl10,Weft SVRG (ctsm.stan),2,-1.9215,0.0905,0.2,0.0638
+nl10,Weft SVRG (ctsm.stan),3,-1.6403,0.0742,0.1142,0.0325
+nl10,Weft SVRG (ctsm.stan),4,-1.3673,0.0422,0.2224,0.0492
+nl10,Weft SVRG (ctsm.stan),5,-1.648,0.0734,0.167,0.0575
+nl10,Weft SVRG (ctsm.stan),6,-2.1219,0.1266,0.1612,0.0312
+nl10,Weft SVRG (ctsm.stan),7,-1.6271,0.0795,0.3847,0.052
+nl10,Weft SVRG (ctsm.stan),8,-1.6256,0.0462,0.2976,0.0448
+nl10,Weft SVRG (ctsm.stan),9,-1.4216,0.1197,0.1946,0.0386
+nl10,Weft SVRG (ctsm.stan),10,-1.3632,0.0588,0.5088,0.0588
+nl10,Weft SVRG (reparam),1,-0.8595,0.0399,0.1704,0.0268
+nl10,Weft SVRG (reparam),2,-0.9974,0.064,0.1418,0.044
+nl10,Weft SVRG (reparam),3,-1.2331,0.0585,0.0921,0.0282
+nl10,Weft SVRG (reparam),4,-0.9364,0.0671,0.0848,0.0198
+nl10,Weft SVRG (reparam),5,-0.8695,0.0683,0.308,0.0719
+nl10,Weft SVRG (reparam),6,-0.8738,0.0695,0.3097,0.0437
+nl10,Weft SVRG (reparam),7,-1.3157,0.0637,0.3047,0.0417
+nl10,Weft SVRG (reparam),8,-1.178,0.0639,0.161,0.0478
+nl10,Weft SVRG (reparam),9,-0.789,0.0669,0.1247,0.0229
+nl10,Weft SVRG (reparam),10,-1.0379,0.0547,0.2958,0.0469
+nl10,Weft WAIVES 8ch (reparam),1,-0.8126,0.0374,0.1852,0.027
+nl10,Weft WAIVES 8ch (reparam),2,-0.8023,0.0978,0.1513,0.027
+nl10,Weft WAIVES 8ch (reparam),3,-1.0755,0.0824,0.1035,0.0381
+nl10,Weft WAIVES 8ch (reparam),4,-0.8219,0.0571,0.0726,0.0174
+nl10,Weft WAIVES 8ch (reparam),5,-0.7391,0.0435,0.2935,0.0508
+nl10,Weft WAIVES 8ch (reparam),6,-0.7096,0.0586,0.2966,0.0846
+nl10,Weft WAIVES 8ch (reparam),7,-1.1463,0.0386,0.2445,0.0328
+nl10,Weft WAIVES 8ch (reparam),8,-1.0109,0.0731,0.1886,0.0365
+nl10,Weft WAIVES 8ch (reparam),9,-0.7561,0.0475,0.094,0.0168
+nl10,Weft WAIVES 8ch (reparam),10,-0.9434,0.0359,0.2518,0.0313

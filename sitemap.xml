@@ -2,66 +2,70 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://spinkney.github.io/quantile-reg-series.html</loc>
-    <lastmod>2026-12-02T11:11:20.473Z</lastmod>
+    <lastmod>2026-12-04T00:29:36.047Z</lastmod>
   </url>
   <url>
     <loc>https://spinkney.github.io/index.html</loc>
-    <lastmod>2026-12-02T11:11:19.905Z</lastmod>
+    <lastmod>2026-12-04T00:29:35.481Z</lastmod>
   </url>
   <url>
     <loc>https://spinkney.github.io/posts/post-4-poincare-lca/poincare-lca.html</loc>
-    <lastmod>2026-12-02T11:11:20.456Z</lastmod>
-  </url>
-  <url>
-    <loc>https://spinkney.github.io/posts/post-12-corr-bounds/corr-bounds.html</loc>
-    <lastmod>2026-12-02T11:11:19.960Z</lastmod>
-  </url>
-  <url>
-    <loc>https://spinkney.github.io/posts/post-3-better-unit-vector/a-better-unit-vector.html</loc>
-    <lastmod>2026-12-02T11:11:20.433Z</lastmod>
-  </url>
-  <url>
-    <loc>https://spinkney.github.io/posts/post-2-quantile-reg-series/post-2-quantile-reg-part-II/quantile-reg-part-II.html</loc>
-    <lastmod>2026-12-02T11:11:20.431Z</lastmod>
-  </url>
-  <url>
-    <loc>https://spinkney.github.io/posts/post-2-quantile-reg-series/post-2-quantile-reg-part-III/quantile-reg-part-III.html</loc>
-    <lastmod>2026-12-02T11:11:20.432Z</lastmod>
-  </url>
-  <url>
-    <loc>https://spinkney.github.io/about.html</loc>
-    <lastmod>2026-12-02T11:11:19.882Z</lastmod>
-  </url>
-  <url>
-    <loc>https://spinkney.github.io/COMMENTING.html</loc>
-    <lastmod>2026-12-02T11:11:19.854Z</lastmod>
-  </url>
-  <url>
-    <loc>https://spinkney.github.io/posts/post-1-vasciek/vasciek_post.html</loc>
-    <lastmod>2026-12-02T11:11:19.909Z</lastmod>
-  </url>
-  <url>
-    <loc>https://spinkney.github.io/posts/post-2-quantile-reg-series/post-2-quantile-reg-part-I/quantile-reg.html</loc>
-    <lastmod>2026-12-02T11:11:20.421Z</lastmod>
-  </url>
-  <url>
-    <loc>https://spinkney.github.io/posts/post-5-compound-symmetric-block-toeplitz/compound-symmetric.html</loc>
-    <lastmod>2026-12-02T11:11:20.465Z</lastmod>
-  </url>
-  <url>
-    <loc>https://spinkney.github.io/posts/post-13-s2z-fisher-geometry/s2z-fisher-geometry.html</loc>
-    <lastmod>2026-12-02T11:11:19.962Z</lastmod>
+    <lastmod>2026-12-04T00:29:36.030Z</lastmod>
   </url>
   <url>
     <loc>https://spinkney.github.io/posts/post-11-corr-zeros-bakeoff/corr-zeros-bakeoff.html</loc>
-    <lastmod>2026-12-02T11:11:19.958Z</lastmod>
+    <lastmod>2026-12-04T00:29:35.534Z</lastmod>
+  </url>
+  <url>
+    <loc>https://spinkney.github.io/posts/post-13-s2z-fisher-geometry/s2z-fisher-geometry.html</loc>
+    <lastmod>2026-12-04T00:29:35.538Z</lastmod>
+  </url>
+  <url>
+    <loc>https://spinkney.github.io/posts/post-5-compound-symmetric-block-toeplitz/compound-symmetric.html</loc>
+    <lastmod>2026-12-04T00:29:36.039Z</lastmod>
+  </url>
+  <url>
+    <loc>https://spinkney.github.io/posts/post-2-quantile-reg-series/post-2-quantile-reg-part-I/quantile-reg.html</loc>
+    <lastmod>2026-12-04T00:29:35.996Z</lastmod>
+  </url>
+  <url>
+    <loc>https://spinkney.github.io/posts/post-1-vasciek/vasciek_post.html</loc>
+    <lastmod>2026-12-04T00:29:35.485Z</lastmod>
+  </url>
+  <url>
+    <loc>https://spinkney.github.io/COMMENTING.html</loc>
+    <lastmod>2026-12-04T00:29:35.423Z</lastmod>
+  </url>
+  <url>
+    <loc>https://spinkney.github.io/about.html</loc>
+    <lastmod>2026-12-04T00:29:35.459Z</lastmod>
+  </url>
+  <url>
+    <loc>https://spinkney.github.io/posts/post-2-quantile-reg-series/post-2-quantile-reg-part-III/quantile-reg-part-III.html</loc>
+    <lastmod>2026-12-04T00:29:36.007Z</lastmod>
+  </url>
+  <url>
+    <loc>https://spinkney.github.io/posts/post-2-quantile-reg-series/post-2-quantile-reg-part-II/quantile-reg-part-II.html</loc>
+    <lastmod>2026-12-04T00:29:36.005Z</lastmod>
+  </url>
+  <url>
+    <loc>https://spinkney.github.io/posts/post-3-better-unit-vector/a-better-unit-vector.html</loc>
+    <lastmod>2026-12-04T00:29:36.007Z</lastmod>
+  </url>
+  <url>
+    <loc>https://spinkney.github.io/posts/post-12-corr-bounds/corr-bounds.html</loc>
+    <lastmod>2026-12-04T00:29:35.536Z</lastmod>
+  </url>
+  <url>
+    <loc>https://spinkney.github.io/posts/post-14-weftmc/weftmc-rewrite.html</loc>
+    <lastmod>2026-12-04T00:29:35.540Z</lastmod>
   </url>
   <url>
     <loc>https://spinkney.github.io/rss.html</loc>
-    <lastmod>2026-12-02T11:11:20.473Z</lastmod>
+    <lastmod>2026-12-04T00:29:36.047Z</lastmod>
   </url>
   <url>
     <loc>https://spinkney.github.io/css/highlight/DIGESTS.html</loc>
-    <lastmod>2026-12-02T11:11:19.883Z</lastmod>
+    <lastmod>2026-12-04T00:29:35.459Z</lastmod>
   </url>
 </urlset>

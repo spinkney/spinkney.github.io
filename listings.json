@@ -10,6 +10,7 @@
   {
     "listing": "/index.html",
     "items": [
+      "/posts/post-14-weftmc/weftmc-rewrite.html",
       "/posts/post-13-s2z-fisher-geometry/s2z-fisher-geometry.html",
       "/posts/post-12-corr-bounds/corr-bounds.html",
       "/posts/post-11-corr-zeros-bakeoff/corr-zeros-bakeoff.html",
@@ -25,6 +26,7 @@
   {
     "listing": "/rss.html",
     "items": [
+      "/posts/post-14-weftmc/weftmc-rewrite.html",
       "/posts/post-13-s2z-fisher-geometry/s2z-fisher-geometry.html",
       "/posts/post-12-corr-bounds/corr-bounds.html",
       "/posts/post-11-corr-zeros-bakeoff/corr-zeros-bakeoff.html",
