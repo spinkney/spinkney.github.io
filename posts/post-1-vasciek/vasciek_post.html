@@ -102,7 +102,7 @@ div.csl-indent {
 <link href="../../site_libs/quarto-html/quarto-syntax-highlighting-95a4cf149630f2346bef48ad5c5619c9.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../../site_libs/bootstrap/bootstrap-f1d75d36081d08d783f11f4fcb1c86ed.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-7375748bad4e09e7487f9dd63aa714b0.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -1094,6 +1094,19 @@ document.addEventListener('DOMContentLoaded', function() {
       const siteRoot = window.location.origin + '/';
       window.location.href = siteRoot + '#category=' + encodedCategory;
     });
+  });
+
+  document.querySelectorAll('div.cell-output pre code, pre.text code').forEach(function(block) {
+    if (block.children.length > 0) return;
+    const esc = block.textContent
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+    block.innerHTML = esc
+      .replace(/(^\s*(?:##\s*)?\[\d+\])/gm, '<span class="out-idx">$1</span>')
+      .replace(/\b(Warning|Error|Divergent\w*)\b/g, '<span class="out-warn">$1</span>')
+      .replace(/\b([A-Za-z_][A-Za-z0-9_]*)(?=\s*=)/g, '<span class="out-key">$1</span>')
+      .replace(/([+-]?\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?%?)/g, '<span class="out-num">$1</span>');
   });
 });
 </script>
