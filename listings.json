@@ -1,7 +1,16 @@
 [
   {
-    "listing": "/rss.html",
+    "listing": "/quantile-reg-series.html",
     "items": [
+      "/posts/post-2-quantile-reg-series/post-2-quantile-reg-part-III/quantile-reg-part-III.html",
+      "/posts/post-2-quantile-reg-series/post-2-quantile-reg-part-II/quantile-reg-part-II.html",
+      "/posts/post-2-quantile-reg-series/post-2-quantile-reg-part-I/quantile-reg.html"
+    ]
+  },
+  {
+    "listing": "/index.html",
+    "items": [
+      "/posts/post-15-stein-iv-auto-reparam/stein-iv-auto-reparam.html",
       "/posts/post-14-weftmc/weftmc-rewrite.html",
       "/posts/post-13-s2z-fisher-geometry/s2z-fisher-geometry.html",
       "/posts/post-12-corr-bounds/corr-bounds.html",
@@ -16,16 +25,9 @@
     ]
   },
   {
-    "listing": "/quantile-reg-series.html",
+    "listing": "/rss.html",
     "items": [
-      "/posts/post-2-quantile-reg-series/post-2-quantile-reg-part-III/quantile-reg-part-III.html",
-      "/posts/post-2-quantile-reg-series/post-2-quantile-reg-part-II/quantile-reg-part-II.html",
-      "/posts/post-2-quantile-reg-series/post-2-quantile-reg-part-I/quantile-reg.html"
-    ]
-  },
-  {
-    "listing": "/index.html",
-    "items": [
+      "/posts/post-15-stein-iv-auto-reparam/stein-iv-auto-reparam.html",
       "/posts/post-14-weftmc/weftmc-rewrite.html",
       "/posts/post-13-s2z-fisher-geometry/s2z-fisher-geometry.html",
       "/posts/post-12-corr-bounds/corr-bounds.html",

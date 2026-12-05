@@ -1,0 +1,13 @@
+dimension,method,sd_rel_err_pct,frob_cov_rel_err,kl_to_truth,grad_calls,wall_ms
+100,Diagonal Curvature Only,56.112,0.966,41.4382,200,NA
+100,"Stein-IV (rank = 4, under-ranked)",28.6876,0.74641,38.931567,2204,60.34
+100,"Stein-IV (rank = 16, exact rank)",0.1073,0.00945,0.010068,2012,67.5
+100,"Stein-IV (rank = 24, over-ranked)",0.0181,0.00176,0.000953,2412,138.86
+250,Diagonal Curvature Only,34.018,0.9245,52.4555,500,NA
+250,"Stein-IV (rank = 4, under-ranked)",9.7983,1.67107,39.498926,1918,78.63
+250,"Stein-IV (rank = 16, exact rank)",0.0114,0.00156,0.000168,2030,100.02
+250,"Stein-IV (rank = 24, over-ranked)",0.0142,0.00182,0.000261,2286,166.48
+500,Diagonal Curvature Only,20.219,0.8793,58.7142,1000,NA
+500,"Stein-IV (rank = 4, under-ranked)",10.5869,0.86314,23.964079,1735,94.67
+500,"Stein-IV (rank = 16, exact rank)",0.0109,0.00259,0.001533,2167,133.91
+500,"Stein-IV (rank = 24, over-ranked)",0.0,0.0,1e-06,967,62.23
