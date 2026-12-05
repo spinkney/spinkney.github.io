@@ -1,0 +1,10 @@
+model,dim,rules,jacobian_ptp,k_hat_orig,k_hat_reparam,max_rho_orig,max_rho_reparam,kernel_orig,kernel_reparam,ess_per_s_orig,ess_per_s_reparam,speedup_x
+gamma_shape_rate,2,gamma_shape_mean_orthogonal,1.41e-10,0.398,-0.31,2.27,1.08,variational_mtm,variational_mtm,224174.6,298897.0,1.33
+exp_hyperprior,11,uncentered_exponential_icdf + conjugate_hypermean,5.28e-10,0.829,0.677,1.43,1.52,nuts,nuts,1309.5,48701.9,37.19
+s2z2_asymmetric,3,relative_pair_reparam,1.22e-10,0.557,0.134,1.53,1.01,variational_mtm,variational_mtm,261012.7,300117.2,1.15
+cauchy_invchi2,2,cauchy_tan_reparam + inv_gamma_softplus_precision,2.20e-10,0.762,1.025,1.0,1.17,nuts,nuts,123441.4,93729.5,0.76
+arK,7,cauchy_tan_reparam,6.50e-10,1.208,0.29,4.43,4.31,variational_mtm,variational_mtm,15314.0,16985.0,1.11
+arma11,4,cauchy_tan_reparam,6.57e-10,Inf,0.128,29.65,1.03,variational_mtm,variational_mtm,27695.6,28705.1,1.04
+funnel,8,partial_centered_s2z,1.46e-10,0.172,-1.751,1.0,1.0,nuts,variational_mtm,140.6,410580.8,2920.92
+eight_schools_c,10,cauchy_tan_reparam + conjugate_hypermean,4.41e-10,1.095,0.304,300884717.31,1.08,nuts,variational_mtm,1936.6,27158.4,14.02
+sir_prepeak,3,sir_growth_anchor,1.05e-09,2.277,0.74,6.24,8.49,nuts,nuts,5.2,38.6,7.44
