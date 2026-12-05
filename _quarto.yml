@@ -35,6 +35,7 @@ format:
     highlight-style: my-light.theme
     syntax-definitions:
       - stan.xml
+      - output.xml
     mainfont: "Atkinson Hyperlegible"
     grid:
       body-width: 1000px

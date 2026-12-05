@@ -34,12 +34,71 @@ pre.sourceCode {
 
 // Subtle background for Stan code blocks
 div.sourceCode[data-lang="stan"] pre,
+div.sourceCode:has(> pre.stan) pre,
 pre.stan,
 code.sourceCode.stan {
   background-color: #f0f2f5;
 }
 
-div.sourceCode[data-lang="stan"] {
+div.sourceCode[data-lang="stan"],
+div.sourceCode:has(> pre.stan) {
   background-color: #f0f2f5;
   border-left: 3px solid #6f42c1;
+}
+
+// Distinct background and accent for code output blocks (fenced ```output / ```text and executed cell stdout/stderr)
+div.sourceCode[data-lang="output"],
+div.sourceCode:has(> pre.output) {
+  background-color: #eef5f3;
+  border: 1px solid #d3e5e0;
+  border-left: 3px solid #0d7d6c;
+  border-radius: 0.25rem;
+}
+
+div.sourceCode[data-lang="output"] pre,
+div.sourceCode:has(> pre.output) pre,
+pre.output,
+code.sourceCode.output {
+  background-color: #eef5f3;
+}
+
+div.cell-output-stdout pre,
+pre.text {
+  background-color: #eef5f3;
+  border: 1px solid #d3e5e0;
+  border-left: 3px solid #0d7d6c;
+  border-radius: 0.25rem;
+  padding: 0.6rem 0.85rem;
+  color: #24292e;
+}
+
+div.cell-output-stderr pre {
+  background-color: #fbf6ec;
+  border: 1px solid #eadbb8;
+  border-left: 3px solid #b08800;
+  border-radius: 0.25rem;
+  padding: 0.6rem 0.85rem;
+  color: #24292e;
+}
+
+div.cell-output pre code .out-num {
+  color: #0366d6;
+}
+
+div.cell-output pre code .out-key {
+  color: #b08800;
+}
+
+div.cell-output pre code .out-hdr {
+  color: #6f42c1;
+  font-weight: 600;
+}
+
+div.cell-output pre code .out-idx {
+  color: #6a737d;
+}
+
+div.cell-output pre code .out-warn {
+  color: #cb2431;
+  font-weight: 600;
 }

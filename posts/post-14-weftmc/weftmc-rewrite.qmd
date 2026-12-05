@@ -3,7 +3,7 @@ title: "WeftMC: Variational Coordinate Warps, Standalone VI, and Where It Beats 
 author: "Sean Pinkney"
 date: "2026-12-03"
 categories: [stan, mcmc, variational-inference, hierarchical-models]
-description: "A look inside WeftMC across MCMC and standalone variational inference: moving precision charts, score-matching diagnostics, mini-batch WAIVES and SVRG-Stein, and step-by-step reparameterization case studies on ctsem state-space and SIR ODE models."
+description: "A look inside WeftMC across MCMC, standalone variational inference, and automatic Stan source reparameterization: moving precision charts, score-matching diagnostics, mini-batch WAIVES and SVRG-Stein, and step-by-step reparameterization case studies on ctsem state-space and SIR ODE models."
 image: thumbnail.png
 bibliography: references.bib
 resources:
@@ -32,7 +32,7 @@ format:
 
 **Markov chain Monte Carlo (`weftmc.sample`).** Each chain fits its own *warp*: an invertible map $x = T_c(z)$ that carries a simple reference distribution in $z$ onto an approximation of the posterior in $x$. The chain scores its warp with the Pareto-smoothed importance sampling (PSIS) shape estimate $\hat{k}_c$ [@zhang2009; @vehtari2024], which measures how heavy the right tail of the importance ratios between posterior and approximation is. If $\hat{k}_c < 0.5$, the warp is accurate enough to serve as a proposal distribution, and the chain runs batched multiple-try Metropolis with exact evaluation of the target. If $\hat{k}_c \ge 0.5$, the warp leaves part of the posterior mass out of reach, and the chain uses symplectic or harmonic-split trajectory sampling in the warped space instead. Chains share no information during adaptation, so the split rank-normalized $\widehat{R}$ [@vehtari2021] remains a valid convergence monitor.
 
-**Standalone variational inference and structural diagnostics (`weftmc.fit_vi`, `weftmc.diagnose`).** `fit_vi` fits an $O(dr)$ Gaussian or triangular approximation, for $d$ parameters and a rank-$r$ factor, with no MCMC. It runs on multi-threaded BridgeStan models or on mini-batch streams over large $N$. `diagnose` reads the fitted precision factor and the parameter constraints and reports what is wrong with the geometry: collinearity ridges, partial-centering weights, funnel couplings, and lever-arm distortions from nonlinear links or boundaries.
+**Standalone variational inference, structural diagnostics, and source rewriting (`weftmc.fit_vi`, `weftmc.diagnose`, `weftmc.reparameterize_stan`).** `fit_vi` fits an $O(dr)$ Gaussian or triangular approximation, for $d$ parameters and a rank-$r$ factor, on multi-threaded BridgeStan models or on mini-batch streams over large $N$. On full-batch targets (`refine="auto"`), `fit_vi` checks PSIS $\hat{k}$ on its variational draws: if $\hat{k} \le 0.5$, it returns Pareto-smoothed importance-resampled draws directly, and if $\hat{k} > 0.5$, it runs four short parallel C++17 NUTS chains inside the Stein-IV Gaussian basis (`weft_refine_vi_stan` and `weft_refine_vi_callback`) so skewed or boundary-coupled posteriors recover calibrated means and standard errors. `diagnose` fits the variational chart with `refine=False` and reports what is wrong with the geometry without trajectory sampling: collinearity ridges, partial-centering weights, funnel couplings, and lever-arm distortions from nonlinear links or boundaries. `reparameterize_stan` (`weftmc reparam` on the CLI) rewrites `parameters` and injects exact Stan 2.36+ `jacobian +=` reconstructions into `transformed parameters` while leaving `model` unchanged.
 
 The name comes from weaving: a Monte Carlo sample is the weft drawn across a variational warp [@parno2018; @hoffman2019].
 
@@ -402,13 +402,17 @@ $$
 
 These two diagnostics are the core of the Reparameterization Advisor, whose reports appear in the examples below.
 
+**Size-2 vectors use reference-relative offsets instead of `sum_to_zero_vector[2]`.** For $J \ge 3$ levels, `sum_to_zero_vector[J]` removes the translation ridge isotropically [@egozcue2003]. At $J = 2$, `sum_to_zero_vector[2]` sets $v = (u/\sqrt{2}, -u/\sqrt{2})^\top$, rotating $(g_1, g_2)$ by $45^\circ$. Whenever $g_1$ and $g_2$ have unequal likelihood precision $\kappa_1 \gg \kappa_2$, shifting the shared location anchor $\alpha$ moves both levels equally while $u$ moves them in opposite directions; the precision cross-term $(\kappa_1 - \kappa_2)/\sqrt{2}$ then couples $\alpha$ to $u$. When $J = 2$, the advisor instead parameterizes the pair relative to one reference element ($g_2 = g_1 + \delta$, or $[\delta, 0]^\top$ on two-element shift-invariant logits), so the tighter coordinate decouples from the contrast $\delta$.
+
+**PSIS-gated C++17 trajectory refinement (`refine="auto"`) vs. pure advisor runs (`diagnose`).** When PSIS $\hat{k} \ge 0.5$, the generalized Pareto right tail of the importance ratios has infinite variance ($\mathbb{E}[w^2] = \infty$), so static importance resampling underestimates posterior standard errors along skewed or boundary-pinched directions even when the posterior center is close. On full-batch Stan and Python targets, `fit_vi` (`refine="auto"`, CLI `--refine {auto,always,never}`) uses $\hat{k}$ to decide whether static draws suffice. When $\hat{k} \le 0.5$, `fit_vi` returns PSIS importance-resampled draws with zero extra target evaluations. When $\hat{k} > 0.5$, `weft_refine_vi_stan` (or `weft_refine_vi_callback`) selects four finite starting states from the resampled and highest-weight proposal draws and runs four short C++17 NUTS chains (`200` warmup transitions for $d \le 32$, `150` for $d > 32$; `target_fidelity = 0.95`) on 16 MB POSIX worker threads (`WorkerPool`) inside the affine Stein-IV Gaussian basis $(m, B_0)$. Per-chain RNG streams are derived deterministically via SplitMix64 from `(seed, chain_id)` so refined draws are invariant to thread count. Calling `weftmc.diagnose()` in Python, or running `weftmc vi model.so --data data.json --insights` without `--out`, sets `refine=False` and returns the structural report directly from the Stein-IV pass.
+
 **Example: WHO air pollution (`pm25_cluster_region`, $N = 6{,}003$, $d = 18$).** Four-chain HMC on this model takes 17 minutes. Before spending them, run
 
 ```bash
 weftmc vi pm25_cluster_region_model.so --data data.json --threads 4 --insights
 ```
 
-It finishes in 0.22 s, 4.4x faster than 4-thread CmdStan Pathfinder, and reports two things. First, `Intercept` ($\rho = 24.0$) and slope `b.1` ($\rho = 10.9$) are coupled to the 6-region random-effect vectors `z_1.1` and `z_1.2` along a ridge multiplier of 87.2. Second, $\lambda_g = 1.000$, with the advice `Use centered parameterization + sum_to_zero_vector`. Taking the advice in two steps:
+Because `--out` is omitted, the CLI runs the pure Stein-IV advisor pass (`refine=False`). It finishes in 0.22 s, 4.4x faster than 4-thread CmdStan Pathfinder, and reports two things. First, `Intercept` ($\rho = 24.0$) and slope `b.1` ($\rho = 10.9$) are coupled to the 6-region random-effect vectors `z_1.1` and `z_1.2` along a ridge multiplier of 87.2. Second, $\lambda_g = 1.000$, with the advice `Use centered parameterization + sum_to_zero_vector`. Taking the advice in two steps:
 
 1. Switching `z_1` to `sum_to_zero_vector`, Stan's type for a vector constrained to sum to zero, removes the translation direction by construction. Flagged ridges drop to 0 (444.6 s of HMC).
 2. Also centering onto the physical predictor scale, as $\lambda_g = 1.000$ recommends, collapses the `sd_1` `Max rho` from 19.9 to 1.2, lowers PSIS $\hat{k}$ from 1.31 to 0.38, and cuts 4-chain `weftmc.sample` from 1,045.7 s (0.26 ESS/s) to 59.4 s (26.7 ESS/s), a 17.6x wall-time speedup.
@@ -417,7 +421,7 @@ Across four paired baseline and sum-to-zero multilevel models ($N = 55$ to $51{,
 
 ```{r}
 #| label: fig-s2z-advisor
-#| fig-cap: 'Paired baseline (`non_s2z`) vs `sum_to_zero_vector` (`s2z`) evaluation (`s2z-vi-advisor.csv`). Left: flagged `s2z` translation ridge count above each bar and anchor variance-inflation ratio $\rho_{\mathrm{anchor}}$ (on `pupil_fit4`, fixed-effect `sigma ~ subj` dummies keep $\rho_{\mathrm{Intercept}}$ elevated after `z_1` is zero-summed, while the `z_1` ridges drop from `2` to `0`). Right: 4-thread runtime of `weftmc.fit_vi` vs 1-thread `weftmc.fit_vi` and 4-thread CmdStan 2.40.0 Pathfinder (`Pathfinder` failed to initialize at `init = 2.0` on `pupil_fit4`).'
+#| fig-cap: 'Paired baseline (`non_s2z`) vs `sum_to_zero_vector` (`s2z`) advisor evaluation (`s2z-vi-advisor.csv`). Left: flagged `s2z` translation ridge count above each bar and anchor variance-inflation ratio $\rho_{\mathrm{anchor}}$ (on `pupil_fit4`, fixed-effect `sigma ~ subj` dummies keep $\rho_{\mathrm{Intercept}}$ elevated after `z_1` is zero-summed, while the `z_1` ridges drop from `2` to `0`). Right: 4-thread pure Stein-IV advisor runtime (`weftmc.diagnose` / `refine=False`) vs 1-thread Stein-IV and 4-thread CmdStan 2.40.0 Pathfinder (`Pathfinder` failed to initialize at `init = 2.0` on `pupil_fit4`).'
 #| fig-width: 11.4
 #| fig-height: 4.5
 #| warning: false
@@ -458,14 +462,14 @@ p_rho <- ggplot(s2z, aes(x = model_label, y = anchor_rho, fill = param_label)) +
 
 s2z_only <- subset(s2z, parameterization == "s2z")
 time_long <- rbind(
-  data.frame(model_label = s2z_only$model_label, method = "WeftMC VI (4t)", sec = s2z_only$vi_4t_sec),
-  data.frame(model_label = s2z_only$model_label, method = "WeftMC VI (1t)", sec = s2z_only$vi_1t_sec),
+  data.frame(model_label = s2z_only$model_label, method = "WeftMC diagnose (4t)", sec = s2z_only$vi_4t_sec),
+  data.frame(model_label = s2z_only$model_label, method = "WeftMC diagnose (1t)", sec = s2z_only$vi_1t_sec),
   data.frame(model_label = s2z_only$model_label, method = "CmdStan PF (4t)", sec = s2z_only$cmdstan_pathfinder_4t_sec)
 )
 time_long <- subset(time_long, !is.na(sec))
 time_long$method <- factor(
   time_long$method,
-  levels = c("WeftMC VI (4t)", "WeftMC VI (1t)", "CmdStan PF (4t)")
+  levels = c("WeftMC diagnose (4t)", "WeftMC diagnose (1t)", "CmdStan PF (4t)")
 )
 
 p_vi_time <- ggplot(time_long, aes(x = model_label, y = sec, color = method, shape = method)) +
@@ -476,7 +480,7 @@ p_vi_time <- ggplot(time_long, aes(x = model_label, y = sec, color = method, sha
   ) +
   scale_color_manual(values = c(blog_colors$teal, blog_colors$blue, blog_colors$purple)) +
   labs(
-    title = "Variational Runtime on s2z Models",
+    title = "Advisor Runtime on s2z Models",
     subtitle = "Log scale; CmdStan PF failed on pupil_fit4",
     x = NULL,
     y = "Wall-clock seconds (log scale)",
@@ -661,6 +665,61 @@ At $d = 700$:
 - 16-pass Panel WAIVES (`chains=16`) reaches 17.1% marginal SD error and 0.374 Frobenius covariance error (KL = 23.80) in 0.145 s.
 - 21-pass SVRG-Stein reaches KL = 20.93 in 0.117 s, against 1,569.7 for Low-Rank ADVI.
 
+### 3.3 Automatic Posterior-Preserving Stan Rewriting
+
+`PosteriorInsights.reparameterizations` and `weftmc.reparameterize_stan` (`weftmc reparam model.stan --out model_reparam.stan`) turn these structural diagnostics and Stan's prior declarations into source-level rewrites. The rewriter leaves the `model` block untouched: it replaces coupled or heavy-tailed declarations in `parameters` with unconstrained latent coordinates and reconstructs the original variables in `transformed parameters`, accumulating exact log-Jacobian adjustments with Stan 2.36+'s `jacobian +=` statement.
+
+The rewriter covers ten transformations across three groups:
+
+- **Asymmetric and heavy-tailed positive priors.** `uncentered_exponential_icdf` maps `x ~ exponential(rate)` through the overflow-safe logistic-softplus inverse CDF $x = \operatorname{log1p\_exp}(-z)/\mathrm{rate}$ (`jacobian += -z - log(rate) - log1p_exp(-z)`). `cauchy_tan_reparam` maps Cauchy and `<lower=0>` Half-Cauchy priors through bounded tangent inverse CDFs on $(-\pi/2, \pi/2)$ and $(0, \pi/2)$ (`jacobian += log(scale) - 2 * log(cos(u))`). `inv_gamma_softplus_precision` replaces the $-\exp(-u)$ Gumbel left cliff on `inv_gamma(a, b)` and `scaled_inv_chi_square(nu, s)` variances with a scale-anchored softplus-squared precision link $\tau = \tau_0[\operatorname{log1p\_exp}(u)/\log 2]^2$, $\sigma^2 = 1/\tau$. `gamma_shape_mean_orthogonal` rewrites coupled `gamma(alpha, beta)` rate pairs in the Fisher-orthogonal `(shape, mean)` coordinates $\beta = \alpha / \mu_\beta$ of @cox1987, where $\mathbb{E}[-\partial^2 \log p / \partial\alpha\,\partial\mu_\beta] = 0$. `truncated_normal_quantile` maps one- and two-sided truncated normals onto standard normal coordinates via `std_normal_log_qf`.
+- **Hierarchical blocks and size-2 pairs.** `conjugate_hypermean` applies the exact conditional Gaussian update to population hypermeans that appear only through a normal hierarchy and normal prior, freeing them from funnel and translation couplings to the group vector. `partial_centered_s2z` rewrites $J \ge 3$ random-effect blocks using `sum_to_zero_vector[J]`, and `relative_pair_reparam` rewrites $J = 2$ vectors, `sum_to_zero_vector[2]` + intercept pairs, and two-element shift-invariant logits (`softmax`, `categorical_logit`) relative to one reference coordinate.
+- **Nonlinear kinetic and epidemic couplings.** `michaelis_menten_clearance` decouples maximum metabolic velocity $V_{\max}$ and affinity $K_m$ in saturable elimination $V_{\max} c / (K_m + c)$ by anchoring effective clearance $\mathrm{CL}_{\mathrm{eff}} = V_{\max}/(K_m + c_{\mathrm{ref}})$ at a reference concentration $c_{\mathrm{ref}}$. `sir_growth_anchor` applies the rising-phase SIR reparameterization of Section 5.
+
+Running `weftmc reparam` on `eight_schools_centered.stan` prints the applied rules and emits a rewritten program whose `model` block is unchanged:
+
+```output
+StanReparamResult: applied 2 transformation(s):
+  - [cauchy_tan_reparam] tau -> u_tau: Replaced Half-Cauchy parameter tau with bounded tangent inverse-CDF u_tau.
+  - [conjugate_hypermean] mu, theta -> z_mu_mu, z_bar_theta, z_subj_theta: Conditioned hypermean mu on sample mean of theta and split theta via partial-centered s2z.
+```
+
+```stan
+parameters {
+  real z_bar_theta;
+  sum_to_zero_vector[J] z_subj_theta;
+  real z_mu_mu;
+  real<lower=0, upper=0.5 * pi()> u_tau;
+}
+transformed parameters {
+  real<lower=0> tau = (5) * tan(u_tau);
+  jacobian += log(5) - 2 * log(cos(u_tau));
+  array[J] real theta;
+  real mu;
+  {
+    real sig_weft = tau;
+    real s0_sq_weft = square(5);
+    real sig_sq_weft = square(sig_weft);
+    real s_bar_weft = sqrt(s0_sq_weft + sig_sq_weft / (J));
+    real s_sub_weft = sig_weft / sqrt(1.0 + 0.0 * sig_sq_weft);
+    real bar_weft = (0) + s_bar_weft * z_bar_theta;
+    theta = to_array_1d(bar_weft + s_sub_weft * z_subj_theta);
+    real denom_weft = sig_sq_weft + (J) * s0_sq_weft;
+    real v_mu_weft = (s0_sq_weft * sig_sq_weft) / denom_weft;
+    real m_mu_weft = (sig_sq_weft * (0) + (J) * s0_sq_weft * bar_weft) / denom_weft;
+    mu = m_mu_weft + sqrt(v_mu_weft) * z_mu_mu;
+    jacobian += 0.5 * log(J) + log(s_bar_weft) + ((J) - 1) * log(s_sub_weft) + 0.5 * log(v_mu_weft);
+  }
+}
+model {
+  tau ~ cauchy(0, 5); // a non-informative prior
+  theta ~ normal(mu, tau);
+  y ~ normal(theta, sigma);
+  mu ~ normal(0, 5);
+}
+```
+
+Across all 40 Stan programs in `benchmarks/cases`, `examples`, and `tests/fixtures`, `reparameterize_stan` compiles cleanly under `stanc3` 2.39.0, leaves already well-conditioned non-hierarchical models unchanged, and matches each original model's unconstrained log density up to the exact change-of-variables log-Jacobian across random test points (`ptp < 8e-10`). On `arK` ($\hat{k} = 0.192$, ESS $82.0\%$, $0.039\text{ s}$), `arma11` ($\hat{k} = 0.248$, ESS $96.7\%$, $0.033\text{ s}$), and Neal's `funnel` ($\hat{k} = -1.657$, ESS $98.8\%$, $0.003\text{ s}$), source rewriting brings pure Stein-IV PSIS $\hat{k}$ below $0.5$ (down from $1.208$, $\infty$, and $0.172$), so `fit_vi` returns importance-resampled draws with zero trajectory refinement. On models whose reparameterized Stein-IV $\hat{k}$ still exceeds $0.5$—`eight_schools_centered` ($\hat{k} = 0.608$, $0.038\text{ s}$), `one_comp_mm_elim_abs` ($\hat{k} = 0.578$, $3.51\text{ s}$), `sir` ($\hat{k} = 0.806$, $2.05\text{ s}$), and `accel_gp` ($\hat{k} = 4.24$, $11.07\text{ s}$)—`fit_vi` automatically runs C++17 Stein-chart NUTS refinement to recover calibrated posterior moments.
+
 ## 4. Case Study: Diagnosing and Reparameterizing ctsem State-Space Models
 
 In [Stan Discourse topic 41545](https://discourse.mc-stan.org/t/41545), Charles Driver compared rstan, stanli, and the Julia engine of ctsem 4.0 (`juliaFit` / ContinuousTimeSEM.jl) across four continuous-time state-space models [@driver2017ctsem; @driver2026ctsembench]. This section runs WeftMC on those four Stan programs in four steps: what the data-generating model simulates, what the Reparameterization Advisor prints on the unmodified `ctsm.stan`, how to change the Stan code in response, and how the resulting speed and parameter estimates compare with `juliaFit` and with the simulated truth.
@@ -710,7 +769,7 @@ print(vi.summary())
 
 prints this report on `d20` ($d = 2{,}160$, 49.7 s):
 
-```text
+```output
 PosteriorInsights (d=2160, rank=16, transport=affine, PSIS k_hat=0.000, ESS=100.0%)
 
 Parameter Blocks:
@@ -882,7 +941,7 @@ The shift $-\log(s)/2$ puts $e^{2\theta} = 1/s$ at the origin, where $g = s\log(
 
 The edit changes coordinates, not the model. The map $(\mu_{\mathrm{raw}, c}, \beta_{\mathrm{TI}}) \mapsto (c_{\mathrm{shift}} + \mu_{\mathrm{raw}, c} - \bar{x}\beta_{\mathrm{TI}}, \beta_{\mathrm{TI}})$ is unit upper-triangular, so $\det J = 1$ and $\log|\det J| = 0$: no Jacobian term is needed. Both compiled binaries agree to 0.00e+00 in log density, while `lp(z = 0)` rises by +20,914 to +35,246 nats before iteration 1. Re-running `fit_vi` drops the flagged ridges to 0 on all four models, lowers `Max rho` from 3.33–8.18 to 2.26–3.79, and cuts the `rawpopmeans` score residual on `d20` from 213.5 to 26.3:
 
-```text
+```output
 Parameter Blocks:
   Block                 Size   Max rho   Med rho  Score res Shape           
   rawpopmeans_c          670      3.42      1.06    26.2892 skewed_or_funnel
@@ -1226,53 +1285,54 @@ Novik's `sir.R` (`set.seed(1234)`) simulates $n = 100$ observation times across 
 
 ### 5.2 Step 1: Reading the Reparameterization Advisor Output
 
-Running `weftmc.fit_vi` on the 5-day pre-peak dataset (`sir-pred.stan`, 4 threads) finishes in 52 ms and prints:
+Running the pure advisor pass (`weftmc.diagnose` or `fit_vi(..., refine=False)`) on the 5-day pre-peak dataset (`sir-pred.stan`, 4 threads) finishes in 71 ms and prints:
 
-```text
-VariationalResult: d=3, draws=2000, threads=4, transport=low_rank, PSIS k_hat=5.009, ESS=0.1%, grad_calls=5419, wall=0.052s
----------------------------------------------------------------------------------------------------------------------------
-PosteriorInsights (d=3, rank=3, transport=low_rank, PSIS k_hat=5.009, ESS=0.1%)
+```output
+VariationalResult: d=3, draws=2000, threads=4, transport=affine, PSIS k_hat=1.903, ESS=0.1%, grad_calls=5963, wall=0.071s
+-------------------------------------------------------------------------------------------------------------------------
+PosteriorInsights (d=3, rank=3, transport=affine, PSIS k_hat=1.903, ESS=0.1%)
 
 Parameter Blocks:
   Block                 Size   Max rho   Med rho  Score res Shape           
-  theta                    2      1.24      1.14   326.4929 skewed_or_funnel
-  S0                       1      1.25      1.25    98.8252 skewed_or_funnel
+  theta                    2      6.14      4.32    11.1013 skewed_or_funnel
+  S0                       1      5.07      5.07    12.1033 skewed_or_funnel
 
-Sum-to-Zero (s2z) Collinearity Ridges: none detected (all anchor rho <= 4.0).
+Sum-to-Zero (s2z) Collinearity Ridges:
+  - S0 (rho=5.07) <-> theta[2] (corr=+0.471, coherence=0.99, mult=0.18): Parameterize theta relative to theta[1] (fix or anchor theta[1] and estimate offset theta[2] - theta[1] instead of sum_to_zero_vector[2], which couples 2-element vectors) to break translation ridge with S0 (rho=5.1)
 
 Partial-Centering Weights: no hierarchical blocks detected.
 
 Funnel Scale-Parent Couplings: none detected.
 
 Nonlinear Link & Boundary Couplings:
-  - theta[1] <-> theta[2] (difference_rate_softplus): Parameterize net growth r = theta[1] - theta[2] = log1p_exp(u_r) and theta[2] = log1p_exp(u_gamma) so theta[1] = theta[2] + r decouples net growth from recovery/decay and avoids the double exponential exp(t * exp(z)) (net rate ~ 0.72; add target += log_inv_logit(u_r) + log_inv_logit(u_gamma)).
-  - S0 <-> theta (boundary_lever_arm): S0 is pinned near upper bound 1 (z=+4.40, 96.2 SDs from z=0; 1 - S0 ~ 1.21e-02) and coupled to net growth r (corr=+0.944, implied t_ref - t0 = 3.08). Anchor complement log-odds at the count-weighted rising-phase time t_ref in transformed data and pull back to t0 via u_I0 = logit(i_ref) + z_I_ref - r * (t_ref - t0), S0 = 1 - inv_logit(u_I0) (add target += log_inv_logit(u_I0) + log1m_inv_logit(u_I0)).
+  - theta[1] <-> theta[2] (difference_rate_softplus): Parameterize net growth r = theta[1] - theta[2] = log1p_exp(u_r) and theta[2] = log1p_exp(u_gamma) so theta[1] = theta[2] + r decouples net growth from recovery/decay and avoids the double exponential exp(t * exp(z)) (net rate ~ 1.18; add target += log_inv_logit(u_r) + log_inv_logit(u_gamma)).
+  - S0 <-> theta (boundary_lever_arm): S0 is pinned near upper bound 1 (z=+6.83, 45.3 SDs from z=0; 1 - S0 ~ 1.08e-03) and coupled to net growth r (corr=+0.978, implied t_ref - t0 = 3.10). Anchor complement log-odds at the count-weighted rising-phase time t_ref in transformed data and pull back to t0 via u_I0 = logit(i_ref) + z_I_ref - r * (t_ref - t0), S0 = 1 - inv_logit(u_I0) (add target += log_inv_logit(u_I0) + log1m_inv_logit(u_I0)).
 ```
 
-The fit itself has failed, with PSIS $\hat{k} = 5.009$ and 0.1% ESS, and the report says why. (On the 15-day dataset `fit_vi` does recover accurate posterior quantiles in 0.23 s, by PSIS importance resampling (PSIS-SIR) at $\hat{k} = 0.706$ and 18.1% ESS. It emits the same two `Nonlinear Link & Boundary Couplings` warnings, with `Score res = 2.49e7`, `z = +8.79`, and an implied `t_ref - t0 = 3.02`.)
+Without trajectory refinement (`refine=False`), the Gaussian variational fit fails at PSIS $\hat{k} = 1.903$ and 0.1% ESS, and the advisor explains why in three findings: a 2-element relative-offset collinearity warning between `S0` ($\rho = 5.07$) and `theta`, plus the two ODE-specific `Nonlinear Link & Boundary Couplings` diagnostics.
 
-Neither finding requires touching `ode_rk45`. `probe_stan_constraints` evaluates `param_constrain` at four reference vectors (`include_tp = False`, 0.25 ms) and identifies `theta[1]` and `theta[2]` as `exp_lower` (the transform $e^z$) and `S0` as `logit_bounded` on $[0, 1]$. The advisor then inspects the variational score residuals and the proposal covariance (@fig-sir-geometry-forecast).
+Neither nonlinear finding requires touching `ode_rk45`. `probe_stan_constraints` evaluates `param_constrain` at four reference vectors (`include_tp = False`, 0.25 ms) and identifies `theta[1]` and `theta[2]` as `exp_lower` (the transform $e^z$) and `S0` as `logit_bounded` on $[0, 1]$. The advisor then inspects the variational score residuals and the proposal covariance (@fig-sir-geometry-forecast).
 
 **The growth-rate ridge and the double exponential (`difference_rate_softplus`).** Before peak depletion, while $S(t) \approx 1$, the infected fraction obeys $\mathrm{d}I/\mathrm{d}t \approx (\beta - \gamma) I$, so expected counts follow $\lambda(t) \approx N I_0 e^{r t}$ with net growth rate $r = \beta - \gamma$. Pre-peak data see $\beta$ and $\gamma$ almost only through their difference. The 5-day data pin $r = 1.49 \pm 0.07$ and leave $\gamma = 0.50 \pm 0.17$ wide, which induces $\operatorname{Corr}(\beta, \gamma) = 0.987$ in MCMC. In the unconstrained log-rate coordinates the ridge is the curve $e^{z_1} - e^{z_2} = r$, which is bent, so no linear map straightens it. There is a second problem. Under `<lower=0>` a rate is the exponential of its coordinate, so declaring $r$ itself that way would set $r = e^{z_r}$ and make $\lambda(t) \propto \exp(t e^{z_r})$ doubly exponential in $z_r$. The advisor therefore recommends the softplus link `log1p_exp`, $r = \log(1 + e^{u_r})$, which is positive but grows only linearly.
 
-**The boundary origin trap and the rising-phase lever arm (`boundary_lever_arm`).** `real<lower=0, upper=1> S0` puts the unconstrained origin `z = 0` at $S_0 = 0.50$, that is, $381.5$ infected students at $t = 0$. The posterior is over $8$ logit units away, at $\operatorname{logit}(S_0) = +8.13$ ($S_0 = 0.99970$). On `n = 30`, L-BFGS stalls halfway at $+4.40$ ($\beta = 0.85$, $\gamma = 0.03$), which PSIS `k_hat = 5.009` catches immediately.
+**The boundary origin trap and the rising-phase lever arm (`boundary_lever_arm`).** `real<lower=0, upper=1> S0` puts the unconstrained origin `z = 0` at $S_0 = 0.50$, that is, $381.5$ infected students at $t = 0$. The posterior is over $8$ logit units away, at $\operatorname{logit}(S_0) = +8.13$ ($S_0 = 0.99970$). On `n = 30`, unrefined L-BFGS stalls short of the mode at $+6.83$ ($\beta = 1.35$, $\gamma = 0.11$, holdout RMSE $= 311.39$), which PSIS `k_hat = 1.903` catches immediately.
 
-The coupling of $S_0$ to $r$ is a lever arm. Write $u_{I_0} = \operatorname{logit}(1 - S_0)$ for the initial log-odds of infection. During the rise, $\log\lambda(t) \approx u_{I_0} + r(t - t_0)$ up to a constant: a straight line in $t$ with intercept $u_{I_0}$ at $t_0$ and slope $r$. The line is observed over $t \in [1.0, 5.1]$ (mean $\bar{t} = 3.05$), not at $t_0 = 0$, so the intercept is an extrapolation, and an error in the slope moves it by $-(\bar{t} - t_0)$ times as much. The advisor's regression slope $-\operatorname{Cov}(u_{I_0}, r)/\operatorname{Var}(r) = 3.08$ recovers that lever arm directly from the proposal covariance. This is the uncentered predictor ridge of Section 4.2 again, with time as the predictor, and the cure is the same: put the intercept where the data are.
+The coupling of $S_0$ to $r$ is a lever arm. Write $u_{I_0} = \operatorname{logit}(1 - S_0)$ for the initial log-odds of infection. During the rise, $\log\lambda(t) \approx u_{I_0} + r(t - t_0)$ up to a constant: a straight line in $t$ with intercept $u_{I_0}$ at $t_0$ and slope $r$. The line is observed over $t \in [1.0, 5.1]$ (mean $\bar{t} = 3.05$), not at $t_0 = 0$, so the intercept is an extrapolation, and an error in the slope moves it by $-(\bar{t} - t_0)$ times as much. The advisor's regression slope $-\operatorname{Cov}(u_{I_0}, r)/\operatorname{Var}(r) = 3.10$ recovers that lever arm directly from the proposal covariance. This is the uncentered predictor ridge of Section 4.2 again, with time as the predictor, and the cure is the same: put the intercept where the data are.
 
 ```{r}
 #| label: fig-sir-geometry-forecast
-#| fig-cap: 'Pre-peak 5-day SIR geometry and 70-point out-of-sample forecast (`sir-posterior-draws.csv` and `sir-forecast-ribbons.csv`). Left: $(\beta, \gamma)$ posterior draws showing the $\operatorname{Corr}(\beta, \gamma) = 0.987$ ridge along $\beta - \gamma = 1.50$ (dotted), baseline `sir.stan` VI stall (`x`, $\hat{k} = 5.01$), and `0.18 s` `sir_pred_reparam.stan` VI draws overlaying exact MCMC. Middle: initial-state lever arm between net growth $r = \beta - \gamma$ and $\operatorname{logit}(S_0)$. Right: 90% posterior predictive ribbons and medians trained on days `1.0–5.1` (`n = 30`, left of vertical dashed line) and forecast across days `5.2–15.0` (`n_pred = 70`).'
+#| fig-cap: 'Pre-peak 5-day SIR geometry and 70-point out-of-sample forecast (`sir-posterior-draws.csv` and `sir-forecast-ribbons.csv`). Left: $(\beta, \gamma)$ posterior draws showing the $\operatorname{Corr}(\beta, \gamma) = 0.987$ ridge along $\beta - \gamma = 1.50$ (dotted), unrefined baseline `sir.stan` VI stall (`x`, $\hat{k} = 1.90$), and `0.41 s` `sir_pred_reparam.stan` `fit_vi` draws overlaying exact MCMC. Middle: initial-state lever arm between net growth $r = \beta - \gamma$ and $\operatorname{logit}(S_0)$. Right: 90% posterior predictive ribbons and medians trained on days `1.0–5.1` (`n = 30`, left of vertical dashed line) and forecast across days `5.2–15.0` (`n_pred = 70`).'
 #| fig-width: 11.8
 #| fig-height: 4.5
 #| warning: false
 #| message: false
 
 sir_dr <- read.csv("sir-posterior-draws.csv", stringsAsFactors = FALSE, na.strings = "NA")
-sir_clouds <- subset(sir_dr, source != "Baseline VI Stall (sir.stan, k_hat=5.01)")
-sir_stall <- subset(sir_dr, source == "Baseline VI Stall (sir.stan, k_hat=5.01)")
+sir_clouds <- subset(sir_dr, source != "Unrefined VI Stall (sir.stan, k_hat=1.90)")
+sir_stall <- subset(sir_dr, source == "Unrefined VI Stall (sir.stan, k_hat=1.90)")
 sir_clouds$source <- factor(
   sir_clouds$source,
-  levels = c("Exact MCMC Posterior", "WeftMC VI (sir_reparam.stan, 0.18s)")
+  levels = c("Exact MCMC Posterior", "WeftMC VI (sir_reparam.stan, 0.41s)")
 )
 
 p_sir_bg <- ggplot(sir_clouds, aes(x = gamma, y = beta, color = source)) +
@@ -1288,7 +1348,8 @@ p_sir_bg <- ggplot(sir_clouds, aes(x = gamma, y = beta, color = source)) +
     color = blog_colors$red
   ) +
   annotate("point", x = 0.5, y = 2.0, shape = 18, size = 3.6, color = blog_colors$text) +
-  annotate("text", x = 0.13, y = 0.98, label = "Baseline VI\n(k_hat = 5.01)", size = 2.8, color = blog_colors$red, hjust = 0) +
+  annotate("text", x = 0.19, y = 1.32, label = "Unrefined VI\n(k_hat = 1.90)", size = 2.8, color = blog_colors$red, hjust = 0) +
+  scale_y_continuous(limits = c(1.12, 2.80), breaks = seq(1.2, 2.8, 0.4)) +
   scale_color_manual(values = c(blog_colors$navy, blog_colors$teal)) +
   guides(color = guide_legend(nrow = 2)) +
   labs(
@@ -1312,8 +1373,8 @@ p_sir_lev <- ggplot(sir_clouds, aes(x = r, y = logit_S0, color = source)) +
     size = 3.3,
     color = blog_colors$red
   ) +
-  annotate("text", x = 0.90, y = 5.42, label = "Stalled from z = 0\n(mode z = +4.40)", size = 2.8, color = blog_colors$red, hjust = 0) +
-  scale_y_continuous(limits = c(4.9, 9.5), breaks = 5:9) +
+  annotate("text", x = 0.98, y = 6.38, label = "Stalled from z = 0\n(mode z = +6.83)", size = 2.8, color = blog_colors$red, hjust = 0) +
+  scale_y_continuous(limits = c(6.1, 9.5), breaks = 6:9) +
   scale_color_manual(values = c(blog_colors$navy, blog_colors$teal)) +
   labs(
     title = "2. Boundary & Lever Arm",
@@ -1328,9 +1389,9 @@ p_sir_lev <- ggplot(sir_clouds, aes(x = r, y = logit_S0, color = source)) +
 sir_rib <- read.csv("sir-forecast-ribbons.csv", stringsAsFactors = FALSE)
 rib_long <- rbind(
   data.frame(day = sir_rib$day, model = "Exact MCMC (3.28s)", q05 = sir_rib$mc_q05, q50 = sir_rib$mc_q50, q95 = sir_rib$mc_q95),
-  data.frame(day = sir_rib$day, model = "WeftMC VI reparam (0.18s)", q05 = sir_rib$vi_rep_q05, q50 = sir_rib$vi_rep_q50, q95 = sir_rib$vi_rep_q95)
+  data.frame(day = sir_rib$day, model = "WeftMC VI reparam (0.41s)", q05 = sir_rib$vi_rep_q05, q50 = sir_rib$vi_rep_q50, q95 = sir_rib$vi_rep_q95)
 )
-rib_long$model <- factor(rib_long$model, levels = c("Exact MCMC (3.28s)", "WeftMC VI reparam (0.18s)"))
+rib_long$model <- factor(rib_long$model, levels = c("Exact MCMC (3.28s)", "WeftMC VI reparam (0.41s)"))
 
 p_sir_fc <- ggplot() +
   geom_ribbon(
@@ -1428,19 +1489,24 @@ model {
 
 The `target +=` lines are the Jacobian of the change of variables: `log_inv_logit(u_r)` and `log_inv_logit(u_gamma)` are the log derivatives of the two softplus links, and `log_inv_logit(u_I0) + log1m_inv_logit(u_I0)` is the log absolute derivative of $S_0 = 1 - \operatorname{logit}^{-1}(u_{I_0})$ with respect to $z_{I,\mathrm{ref}}$. The map from $(r, \gamma)$ to $(\beta, \gamma)$ is unit triangular and contributes nothing.
 
-Re-running `fit_vi` reports `Nonlinear Link & Boundary Couplings: none detected` on both datasets.
+Re-running `fit_vi` reports `Sum-to-Zero (s2z) Collinearity Ridges: none detected` and `Nonlinear Link & Boundary Couplings: none detected` on both datasets.
 
-- On the 15-day outbreak, PSIS `k_hat` drops from 0.706 (18.1% ESS) to -0.102 (85.8% ESS) in 0.27 s. Cold-start `weftmc.sample` from $[-2, 2]^3$ passes the Stage-1 PSIS gate (`gate_k = 0.304`) and runs `variational_mtm` directly.
-- On the 5-day pre-peak split, PSIS `k_hat` drops from 5.009 (0.1% ESS) to 0.579 (58.7% ESS) in 0.18 s, and every block drops into `mild_nongaussian` (`Score res` = 0.10–0.28):
+- On the 15-day outbreak, cold-start `weftmc.sample` from $[-2, 2]^3$ passes the Stage-1 PSIS gate (`gate_k = 0.304`) and runs `variational_mtm` directly (`2.14 s`), while `fit_vi` finishes in `0.65 s` (`3,073.1 ESS/s`, $\widehat{R} = 1.0049$).
+- On the 5-day pre-peak split, Stein-IV PSIS `k_hat` drops from `1.903` (`0.1%` ESS) to `0.818` (`58.5%` ESS) in `0.18 s`, every block drops into `gaussian` or `mild_nongaussian` (`Score res` = `0.04`–`0.27`), and because $\hat{k} = 0.818 > 0.5$, `fit_vi` automatically runs 4-chain C++17 Stein-chart NUTS refinement (`0.23 s`, `0.41 s` total):
 
-```text
-PosteriorInsights (d=3, rank=3, transport=low_rank, PSIS k_hat=0.579, ESS=58.7%)
+```output
+VariationalResult: d=3, draws=2000, threads=4, transport=affine, PSIS k_hat=0.818, ESS=58.5%, grad_calls=29238, wall=0.410s
+TrajectoryRefinement: method=stein_nuts, chains=4, warmup=200, draws_per_chain=500, grads=21570, wall=0.233s
+--------------------------------------------------------------------------------------------------------------------------
+PosteriorInsights (d=3, rank=3, transport=affine, PSIS k_hat=0.818, ESS=58.5%)
 
 Parameter Blocks:
   Block                 Size   Max rho   Med rho  Score res Shape           
-  u_r                      1      1.57      1.57     0.1043 mild_nongaussian
-  u_gamma                  1      2.13      2.13     0.2827 mild_nongaussian
-  z_I_ref                  1      1.99      1.99     0.1840 mild_nongaussian
+  u_r                      1      1.64      1.64     0.0354 gaussian        
+  u_gamma                  1      2.27      2.27     0.2673 mild_nongaussian
+  z_I_ref                  1      2.12      2.12     0.0920 mild_nongaussian
+
+Sum-to-Zero (s2z) Collinearity Ridges: none detected (all anchor rho <= 4.0).
 
 Nonlinear Link & Boundary Couplings: none detected.
 ```
@@ -1469,9 +1535,9 @@ disp_sb <- data.frame(
 kable(disp_sb, row.names = FALSE, align = c("l", "l", "l", "r", "l", "r", "r", "r", "r", "r"))
 ```
 
-Reparameterizing from the 52 ms advisor report improves every engine in @tbl-sir-benchmark.
+Reparameterizing from the 71 ms advisor report improves every engine in @tbl-sir-benchmark.
 
-**Standalone VI (`weftvi` and Pathfinder).** On the 5-day pre-peak data, reparameterized `weftvi` recovers $\beta = 2.005 \pm 0.221$ and $\gamma = 0.515 \pm 0.159$ in 0.18 s, 67x faster than baseline CmdStan NUTS at `adapt_delta = 0.98`. Its forecast over the 70 held-out points has RMSE = 14.63, and its 90% predictive intervals cover 98.6% of them. Multi-path CmdStan Pathfinder drops from 55.93 s and 21.38 s, where L-BFGS line searches from $[-2, 2]^3$ repeatedly hit stiff `ode_rk45` trials, to 0.54 s and 0.33 s (104x and 66x faster).
+**Standalone VI (`fit_vi` and Pathfinder).** On the 5-day pre-peak data, unrefined `fit_vi(..., refine=False)` on `sir_pred_reparam.stan` finishes in 0.18 s at $\hat{k} = 0.82$: its posterior means are close ($\beta = 2.014$, $\gamma = 0.520$), yet because $\hat{k} > 0.5$ its importance-weighted standard errors are too narrow ($\operatorname{SD}(\beta) = 0.216$ vs. $0.239$ in NUTS, $\operatorname{SD}(\gamma) = 0.154$ vs. $0.172$, and $\operatorname{SD}(R_0) = 0.99$ vs. $2.05$). Default `fit_vi` (`refine="auto"`) automatically triggers 4-chain C++17 Stein-chart NUTS refinement and finishes in 0.41 s total (`2,279.8 ESS/s`, $\widehat{R} = 1.0080$), recovering $\beta = 1.984 \pm 0.238$, $\gamma = 0.497 \pm 0.173$, $R_0 = 4.57 \pm 2.40$, and holdout RMSE $= 14.16$ with 98.6% 90%-interval coverage—30x faster than baseline CmdStan NUTS at `adapt_delta = 0.98` (12.29 s). Even on the unreparameterized `sir-pred.stan`, where `refine=False` stalls at $\beta = 1.346$ (RMSE $= 311.39$), default `fit_vi` walks out of the boundary trap in 2.44 s ($\widehat{R} = 1.0041$, $\beta = 1.973 \pm 0.238$, $\gamma = 0.492 \pm 0.174$, RMSE $= 14.54$), 5.0x faster than Novik's 12.29 s NUTS run and 8.8x faster than CmdStan Pathfinder (21.38 s). Multi-path CmdStan Pathfinder drops from 55.93 s and 21.38 s, where L-BFGS line searches from $[-2, 2]^3$ repeatedly hit stiff `ode_rk45` trials, to 0.54 s and 0.33 s (104x and 66x faster).
 
 **MCMC (`weftmc.sample` and CmdStan NUTS).** On the 15-day outbreak, cold-start `weftmc.sample` drops from 9.10 s (144.8 ESS/s) to 2.14 s (845.8 ESS/s), and CmdStan NUTS rises from 117.0 to 395.2 ESS/s. On the 5-day pre-peak split, cold-start `weftmc.sample` jumps from 3.6 ESS/s ($\widehat{R} = 1.04$) to 355.3 ESS/s ($\widehat{R} = 1.001$), a 99x throughput gain. CmdStan NUTS no longer requires `adapt_delta = 0.98`: it converges at the default 0.80 in 0.90 s (450.2 ESS/s), a 22.4x gain in ESS/s (13.6x faster wall time) over Novik's 12.29 s baseline.
 
@@ -1481,9 +1547,9 @@ Reparameterizing from the 52 ms advisor report improves every engine in @tbl-sir
 
 **Small-$J$ funnels and translation ridges.** WeftMC avoids both the small-$J$ funnel divergences (0 vs 2,667 across the CmdStan runs on `rbest_dmap_j2` through `rbest_dmap_j4`) and the frozen dense-metric stalls (`pupil_fit4`, `pupil_fit5`, `pm25_cluster_log_region`).
 
-**Pre-flight diagnostics for hierarchical, ctsem, and nonlinear ODE models.** `weftmc.diagnose()` flags `s2z` ridges, covariate-centering couplings, centering weights $\lambda_g$, and nonlinear rate and boundary lever arms in milliseconds to seconds, before any expensive MCMC is launched. On $N = 40{,}000$ mini-batches and 2,000-subject ctsem models ($d = 580$–$2{,}162$), Panel WAIVES and SVRG-Stein fit $O(d \cdot r)$ approximations in about a minute or less, without forming a $d \times d$ Hessian.
+**Standalone VI, pre-flight diagnostics, and automatic Stan rewriting (`weftmc.fit_vi`, `weftmc.diagnose`, `weftmc.reparameterize_stan`).** `diagnose()` (or `weftmc vi --insights` without `--out`) runs the pure Stein-IV pass and flags `s2z` ridges (using reference-relative offsets when $J = 2$ and `sum_to_zero_vector` when $J \ge 3$), covariate-centering couplings, centering weights $\lambda_g$, and nonlinear rate and boundary lever arms in milliseconds to seconds, before launching full MCMC. When posterior draws are requested on full-batch models, `fit_vi` returns zero-overhead PSIS-SIR draws when $\hat{k} \le 0.5$ and automatically refines in C++17 with short Stein-chart NUTS trajectories when $\hat{k} > 0.5$, preventing importance-weight standard-error compression. `reparameterize_stan` (`weftmc reparam`) applies exact Stan 2.36+ `jacobian +=` rewrites automatically while leaving `model` untouched. On $N = 40{,}000$ mini-batches and 2,000-subject ctsem models ($d = 580$–$2{,}162$), Panel WAIVES and SVRG-Stein fit $O(d \cdot r)$ approximations in about a minute or less, without forming a $d \times d$ Hessian.
 
-**Where CmdStan `diag_e` or rewriting the Stan model wins.** When $\hat{k} \ge 0.5$ forces diagonal trajectory sampling on high-dimensional models (`phylo_cov`, `park_rule`) or on hard unconstrained NaN walls (`loss_nl_uncorr`), single-binary CmdStan `diag_e` avoids BridgeStan call overhead and is 1.06x–3.75x faster. On severe multi-block funnels (`phylo_mv`), no black-box sampler substitutes for `sum_to_zero_constrain()` and partial centering in the Stan program itself ([Post 13](../post-13-s2z-fisher-geometry/s2z-fisher-geometry.qmd)).
+**Where CmdStan `diag_e` or manual model redesign wins.** When $\hat{k} \ge 0.5$ forces diagonal trajectory sampling on high-dimensional models (`phylo_cov`, `park_rule`) or on hard unconstrained NaN walls (`loss_nl_uncorr`), single-binary CmdStan `diag_e` avoids BridgeStan call overhead and is 1.06x–3.75x faster. On severe multi-block funnels (`phylo_mv`), no black-box sampler substitutes for `sum_to_zero_constrain()` and partial centering in the Stan program itself ([Post 13](../post-13-s2z-fisher-geometry/s2z-fisher-geometry.qmd)).
 
 ::: {.callout-note}
 The sampler architecture in [WeftMC](https://github.com/spinkney/WeftMC), geometric ideas, and benchmark design are mine. Part of the C++17/Python code, benchmark framework, and this post was developed with assistance from Antigravity.

@@ -24,6 +24,19 @@ format:
                 window.location.href = siteRoot + '#category=' + encodedCategory;
               });
             });
+
+            document.querySelectorAll('div.cell-output pre code, pre.text code').forEach(function(block) {
+              if (block.children.length > 0) return;
+              const esc = block.textContent
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+              block.innerHTML = esc
+                .replace(/(^\s*(?:##\s*)?\[\d+\])/gm, '<span class="out-idx">$1</span>')
+                .replace(/\b(Warning|Error|Divergent\w*)\b/g, '<span class="out-warn">$1</span>')
+                .replace(/\b([A-Za-z_][A-Za-z0-9_]*)(?=\s*=)/g, '<span class="out-key">$1</span>')
+                .replace(/([+-]?\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?%?)/g, '<span class="out-num">$1</span>');
+            });
           });
           </script>
           <style>

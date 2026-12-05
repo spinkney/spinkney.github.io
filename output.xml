@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE language SYSTEM "language.dtd">
+<language name="Output" version="1" kateversion="5.0" section="Scientific" extensions="*.out;*.output" mimetype="text/x-output" license="MIT">
+  <highlighting>
+    <list name="good_status">
+      <item>gaussian</item>
+      <item>mild_nongaussian</item>
+      <item>centered_or_s2z_recommended</item>
+      <item>partial_centering_recommended</item>
+      <item>non_centered_recommended</item>
+      <item>affine</item>
+      <item>low_rank</item>
+      <item>hierarchical</item>
+      <item>woodbury</item>
+      <item>variational_mtm</item>
+      <item>nuts</item>
+    </list>
+
+    <list name="warn_status">
+      <item>skewed_or_funnel</item>
+      <item>difference_rate_softplus</item>
+      <item>boundary_lever_arm</item>
+      <item>uncentered_exponential_icdf</item>
+      <item>cauchy_tan_reparam</item>
+      <item>inv_gamma_softplus_precision</item>
+      <item>gamma_shape_mean_orthogonal</item>
+      <item>truncated_normal_quantile</item>
+      <item>conjugate_hypermean</item>
+      <item>partial_centered_s2z</item>
+      <item>relative_pair_reparam</item>
+      <item>michaelis_menten_clearance</item>
+      <item>sir_growth_anchor</item>
+    </list>
+
+    <contexts>
+      <context name="Normal" attribute="Normal Text" lineEndContext="#stay">
+        <!-- Horizontal divider lines -->
+        <RegExpr attribute="Comment" context="#stay" String="^-{4,}\s*$"/>
+        <RegExpr attribute="Keyword" context="#stay" String="^===\s+.*\s+===$"/>
+
+        <!-- Top-level report & section headers -->
+        <RegExpr attribute="Keyword" context="#stay" String="^(VariationalResult|PosteriorInsights|StanReparamResult|WeftMC Sample Summary|Timing|Parameter Blocks|Sum-to-Zero \(s2z\) Collinearity Ridges|Partial-Centering Weights|Funnel Scale-Parent Couplings|Nonlinear Link &amp; Boundary Couplings)\b:?"/>
+
+        <!-- Clean status phrases -->
+        <RegExpr attribute="Function" context="#stay" String="\bnone detected\b"/>
+
+        <!-- Table column headers -->
+        <RegExpr attribute="CommentVar" context="#stay" String="\b(Block|Size|Max rho|Med rho|Score res|Shape|ess_bulk|ess_tail|r_hat|mcse_mean|mcse_sd|eti89_lb|eti89_ub)\b"/>
+
+        <!-- Metric keys before = -->
+        <RegExpr attribute="Attribute" context="#stay" String="\b(PSIS k_hat|k_hat|ESS|grad_calls|grads|lp_calls|invalid|wall|compile\+init|vi|sample|total|kernel|rank|transport|draws|warmup|chains|threads|step|mean_depth|mean_states|bfmi|failures|rho|corr|coherence|mult|lambda|rtol|atol|d|z)(?=\s*=)"/>
+
+        <!-- Bracketed rule tags like [cauchy_tan_reparam] -->
+        <RegExpr attribute="Constant" context="#stay" String="\[[a-z_][a-z0-9_]*\]"/>
+
+        <!-- R vector indices like [1] at start of line -->
+        <RegExpr attribute="Comment" context="#stay" String="^\s*\[[0-9]+\]"/>
+
+        <!-- Status & shape keywords -->
+        <keyword attribute="Function" context="#stay" String="good_status"/>
+        <keyword attribute="Constant" context="#stay" String="warn_status"/>
+
+        <!-- Inline Stan hints inside advisor text -->
+        <RegExpr attribute="Keyword" context="#stay" String="\b(target|jacobian)\s*\+="/>
+        <RegExpr attribute="BuiltIn" context="#stay" String="\b(log1p_exp|log_inv_logit|log1m_inv_logit|inv_logit|logit|sum_to_zero_vector)\b"/>
+
+        <!-- Numbers: scientific notation, floats with optional units (%, s, ms), integers -->
+        <RegExpr attribute="Float" context="#stay" String="[+-]?[0-9]+\.[0-9]+([eE][+-]?[0-9]+)?(%|ms|s)?\b"/>
+        <RegExpr attribute="Float" context="#stay" String="[+-]?[0-9]+[eE][+-]?[0-9]+\b"/>
+        <RegExpr attribute="DecVal" context="#stay" String="[+-]?\b[0-9]+(%|ms|s)?\b"/>
+
+        <!-- Arrows & comparison operators -->
+        <RegExpr attribute="Operator" context="#stay" String="&lt;-&gt;|-&gt;|&lt;=|&gt;=|=="/>
+        <DetectChar attribute="Operator" context="#stay" char="="/>
+        <DetectChar attribute="Operator" context="#stay" char="~"/>
+      </context>
+    </contexts>
+
+    <itemDatas>
+      <itemData name="Normal Text" defStyleNum="dsNormal"/>
+      <itemData name="Keyword" defStyleNum="dsKeyword"/>
+      <itemData name="Attribute" defStyleNum="dsAttribute"/>
+      <itemData name="Function" defStyleNum="dsFunction"/>
+      <itemData name="BuiltIn" defStyleNum="dsBuiltIn"/>
+      <itemData name="Constant" defStyleNum="dsConstant"/>
+      <itemData name="CommentVar" defStyleNum="dsCommentVar"/>
+      <itemData name="Comment" defStyleNum="dsComment"/>
+      <itemData name="Float" defStyleNum="dsFloat"/>
+      <itemData name="DecVal" defStyleNum="dsDecVal"/>
+      <itemData name="Operator" defStyleNum="dsOperator"/>
+    </itemDatas>
+  </highlighting>
+
+  <general>
+    <keywords casesensitive="1"/>
+  </general>
+</language>
