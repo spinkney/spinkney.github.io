@@ -1,0 +1,118 @@
+suite,case,dim,regime,transport_kind,atlas_size,ais_rounds,advi_rmse_z,advi_se_mae_pct,weftvi_rmse_z,weftvi_se_mae_pct,sr_rmse_z,sr_se_mae_pct,sr_pass_acc,weftvi_pass_acc,sr_sec,weftmc_80x50_sec,stan_nuts_sec
+PosteriorDB,Rate_1_data-Rate_1_model,1,zero_div,affine,1,0,0.17071,2.95000,0.01483,2.10900,0.00230,0.21900,TRUE,TRUE,0.0108,0.0123,0.0158
+PosteriorDB,Rate_2_data-Rate_2_model,2,zero_div,affine,1,2,0.05592,2.19300,0.00826,2.30700,0.02374,0.30100,TRUE,TRUE,0.0271,0.0219,0.0166
+PosteriorDB,Rate_3_data-Rate_3_model,1,zero_div,affine,1,0,0.14296,2.88200,0.01499,3.60200,0.00158,0.34900,TRUE,TRUE,0.0111,0.0124,0.0183
+PosteriorDB,Rate_5_data-Rate_5_model,1,zero_div,affine,1,0,0.06367,4.73300,0.02657,3.46700,0.00814,0.08900,TRUE,TRUE,0.0107,0.0131,0.0158
+PosteriorDB,arK-arK,7,zero_div,affine,1,0,0.32394,50.57800,2.08234,56.48000,0.00952,0.39500,TRUE,FALSE,0.0497,0.2120,0.8810
+PosteriorDB,arma-arma11,4,divergent,affine,1,1,60.03532,6709.56600,51.67730,61.18800,0.00987,0.69000,TRUE,FALSE,0.0443,0.1170,0.3158
+PosteriorDB,bball_drive_event_0-hmm_drive_0,6,divergent,normal_crossing,1,1,0.72834,39.77300,103.08076,1346.21100,0.01100,1.10200,TRUE,FALSE,0.4553,2.1812,4.0268
+PosteriorDB,bball_drive_event_1-hmm_drive_1,6,zero_div,normal_crossing,1,0,4.63516,37.86200,5.03261,129.00300,0.01139,1.66100,TRUE,FALSE,0.3711,2.9433,5.9458
+PosteriorDB,diamonds-diamonds,26,zero_div,projective_blowup,1,0,6.77530,35.72600,0.02397,3.30300,0.01432,0.63200,TRUE,TRUE,0.1057,0.1741,50.6106
+PosteriorDB,dogs-dogs,3,zero_div,affine,1,2,0.54045,42.26200,0.20368,13.67700,0.00822,0.34100,TRUE,FALSE,0.2469,0.1556,2.1011
+PosteriorDB,dogs-dogs_hierarchical,2,zero_div,affine,1,1,0.53743,7.39700,0.01812,3.80200,0.00638,0.45600,TRUE,TRUE,0.0735,0.2782,0.4243
+PosteriorDB,earnings-earn_height,3,zero_div,affine,1,0,15.52485,81.97100,0.01229,2.39400,0.00777,1.19300,TRUE,TRUE,0.0477,0.0237,2.4638
+PosteriorDB,earnings-log10earn_height,3,zero_div,affine,1,0,9.22193,80.51900,215.21524,747.97700,0.00643,0.38300,TRUE,FALSE,0.0456,0.1854,2.7627
+PosteriorDB,earnings-logearn_height,3,zero_div,affine,1,0,5.13354,64.35800,141.84509,536.63700,0.00542,0.51600,TRUE,FALSE,0.0482,0.1879,2.2107
+PosteriorDB,earnings-logearn_height_male,4,zero_div,affine,1,0,52068322429555.28125,2163865930697.01001,10.38057,63.48800,0.00486,0.67900,TRUE,FALSE,0.0568,0.3544,6.0205
+PosteriorDB,earnings-logearn_interaction,5,zero_div,affine,1,0,NA,NA,0.00533,6.33200,0.00643,0.50100,TRUE,FALSE,0.1282,0.0931,13.8408
+PosteriorDB,earnings-logearn_interaction_z,5,zero_div,affine,1,0,0.55667,36.32200,0.01087,8.89600,0.02117,0.91900,TRUE,FALSE,0.1193,0.5586,0.9137
+PosteriorDB,earnings-logearn_logheight_male,4,zero_div,affine,1,0,0.64238,60.55900,0.06406,14.52800,0.01297,0.71300,TRUE,FALSE,0.0636,0.0476,19.2534
+PosteriorDB,eight_schools-eight_schools_centered,10,divergent,projective_blowup+normal_crossing,1,3,0.60933,18.12500,1.00589,99.99700,0.05773,1.90800,TRUE,FALSE,0.1171,0.0698,0.0851
+PosteriorDB,eight_schools-eight_schools_noncentered,10,divergent,projective_blowup+normal_crossing,1,3,0.13593,9.33200,0.77777,3474.89500,0.01275,1.57800,TRUE,FALSE,0.1105,0.0374,0.0371
+PosteriorDB,garch-garch11,4,zero_div,affine,1,3,0.17307,22.58800,0.03225,7.51200,0.01560,1.51900,TRUE,FALSE,0.0844,0.1549,0.2606
+PosteriorDB,gp_pois_regr-gp_pois_regr,13,divergent,normal_crossing,1,3,0.87454,47.00000,0.28732,20.97100,0.09949,7.65600,FALSE,FALSE,0.1443,0.1687,1.2325
+PosteriorDB,gp_pois_regr-gp_regr,3,zero_div,low_rank,1,0,0.14721,12.56900,0.05274,5.32100,0.01335,1.59900,TRUE,FALSE,0.0225,0.0185,0.0535
+PosteriorDB,hmm_example-hmm_example,4,zero_div,normal_crossing,1,0,0.08366,22.86000,52.89987,136313.10300,0.00703,0.42000,TRUE,FALSE,0.0694,0.3257,0.6576
+PosteriorDB,hudson_lynx_hare-lotka_volterra,8,zero_div,affine,1,2,11.80953,217.74700,24.86143,294.79400,0.00961,0.47500,TRUE,FALSE,0.3083,4.3677,5.8336
+PosteriorDB,kidiq-kidscore_interaction,5,zero_div,affine,1,0,NA,NA,0.00766,7.45900,0.01393,1.02700,TRUE,FALSE,0.0484,0.0244,3.0324
+PosteriorDB,kidiq-kidscore_momhs,3,zero_div,affine,1,0,0.99860,37.03100,0.02320,6.07800,0.01641,0.99300,TRUE,FALSE,0.0240,0.0183,0.1710
+PosteriorDB,kidiq-kidscore_momhsiq,4,zero_div,affine,1,0,0.50155,55.62300,0.01724,4.88200,0.01438,0.55000,TRUE,TRUE,0.0385,0.0249,0.9646
+PosteriorDB,kidiq-kidscore_momiq,3,zero_div,affine,1,0,2.90799,57.10600,0.06609,2.80900,0.01509,0.99000,TRUE,TRUE,0.0257,0.0821,0.4058
+PosteriorDB,kidiq_with_mom_work-kidscore_interaction_c,5,zero_div,affine,1,0,30.53790,169.00900,0.01335,4.83600,0.01240,0.81400,TRUE,TRUE,0.0502,0.0244,0.3053
+PosteriorDB,kidiq_with_mom_work-kidscore_interaction_c2,5,zero_div,affine,1,0,13.94839,29.71000,0.01388,3.71200,0.01188,0.96000,TRUE,TRUE,0.0520,0.0341,0.3012
+PosteriorDB,kidiq_with_mom_work-kidscore_interaction_z,5,zero_div,affine,1,0,29.06379,163.89800,0.01044,4.55200,0.00886,0.82000,TRUE,TRUE,0.0415,0.0237,0.3634
+PosteriorDB,kidiq_with_mom_work-kidscore_mom_work,5,zero_div,affine,1,0,8.57382,28.34800,0.01097,4.83600,0.01035,0.27800,TRUE,TRUE,0.0425,0.0241,0.5401
+PosteriorDB,kilpisjarvi_mod-kilpisjarvi,3,zero_div,affine,1,1,97.68313,647.48900,14.63336,169.03100,0.02889,0.69100,TRUE,FALSE,0.0283,0.0389,1.4969
+PosteriorDB,low_dim_gauss_mix-low_dim_gauss_mix,5,zero_div,affine,1,0,1.40936,16.15800,35.58596,151.54500,0.01321,0.68400,TRUE,FALSE,0.2539,1.4362,1.5557
+PosteriorDB,mcycle_gp-accel_gp,66,divergent,woodbury,1,2,NA,NA,0.34210,88.01900,0.71401,41.33500,FALSE,FALSE,0.8013,5.5906,19.3467
+PosteriorDB,mesquite-logmesquite,8,zero_div,affine,1,0,0.07895,50.44800,3.02187,114.74300,0.01311,0.78700,TRUE,FALSE,0.0298,0.0646,0.1989
+PosteriorDB,mesquite-logmesquite_logva,5,zero_div,affine,1,0,0.27801,47.87100,0.82684,84.22300,0.00844,0.99600,TRUE,FALSE,0.0262,0.0377,0.1469
+PosteriorDB,mesquite-logmesquite_logvas,8,zero_div,affine,1,0,0.12924,53.37900,16.43339,462.08000,0.01331,1.11300,TRUE,FALSE,0.0290,0.0730,0.3304
+PosteriorDB,mesquite-logmesquite_logvash,7,zero_div,affine,1,0,0.19523,58.11300,0.97497,66.67100,0.01145,1.07800,TRUE,FALSE,0.0316,0.0578,0.2745
+PosteriorDB,mesquite-logmesquite_logvolume,3,zero_div,affine,1,1,0.32941,20.32000,67.87936,1632.96400,0.00567,1.21100,TRUE,FALSE,0.0323,0.0288,0.0294
+PosteriorDB,mesquite-mesquite,8,zero_div,affine,1,0,NA,NA,0.01939,2.14000,0.01750,0.83100,TRUE,TRUE,0.0263,0.0187,0.5592
+PosteriorDB,nes1972-nes,10,zero_div,affine,1,0,0.17999,47.34300,0.01773,5.36800,0.01146,0.37000,TRUE,FALSE,0.4438,0.3752,10.3755
+PosteriorDB,nes1976-nes,10,zero_div,affine,1,0,0.20537,48.64400,0.02518,5.00000,0.01204,0.75800,TRUE,TRUE,0.3443,0.2654,8.5870
+PosteriorDB,nes1980-nes,10,zero_div,affine,1,0,0.62654,49.44500,0.02178,4.45500,0.00734,0.98400,TRUE,TRUE,0.1393,0.0930,5.3752
+PosteriorDB,nes1984-nes,10,zero_div,affine,1,0,0.24982,49.16300,0.01489,4.46300,0.00697,0.83300,TRUE,TRUE,0.3045,0.3443,9.1728
+PosteriorDB,nes1988-nes,10,zero_div,affine,1,0,0.43021,49.27800,0.02681,5.14100,0.01156,0.59600,TRUE,FALSE,0.2727,0.3121,7.7354
+PosteriorDB,nes1992-nes,10,zero_div,affine,1,0,0.17145,50.29800,6.60280,257.50200,0.01056,0.77600,TRUE,FALSE,0.2020,1.7008,9.5904
+PosteriorDB,nes1996-nes,10,zero_div,affine,1,0,0.44096,52.98400,0.02884,5.42400,0.01265,0.69800,TRUE,FALSE,0.2453,0.1803,8.1986
+PosteriorDB,nes2000-nes,10,zero_div,affine,1,0,0.14758,56.98300,0.02872,4.43400,0.01210,0.67700,TRUE,TRUE,0.1285,0.1107,3.8490
+PosteriorDB,nes_logit_data-nes_logit_model,2,zero_div,affine,1,0,0.04978,66.24100,0.02949,4.23100,0.00496,0.34000,TRUE,TRUE,0.0288,0.0257,0.1417
+PosteriorDB,one_comp_mm_elim_abs-one_comp_mm_elim_abs,4,divergent,low_rank,1,2,0.37679,42.78800,0.11500,37.23100,0.03715,23.12000,FALSE,FALSE,1.8759,7.1768,9.4516
+PosteriorDB,radon_all-radon_pooled,3,zero_div,affine,1,0,3.65529,8.21200,1.23844,18.70000,0.00924,0.61000,TRUE,FALSE,0.5602,3.9602,4.8741
+PosteriorDB,radon_mn-radon_pooled,3,zero_div,affine,1,0,1.54150,9.63400,2.05524,33.95000,0.00755,0.28100,TRUE,FALSE,0.0626,0.2866,0.3765
+PosteriorDB,sblrc-blr,6,zero_div,affine,1,0,12.22464,82.11700,14241.07664,261071.15400,0.01425,0.54200,TRUE,FALSE,0.0229,0.0459,0.0840
+PosteriorDB,sblri-blr,6,zero_div,affine,1,0,5.38145,79.74200,14201.60826,268687.03900,0.01230,0.57400,TRUE,FALSE,0.0225,0.0460,0.0483
+PosteriorDB,wells_data-wells_dist,2,zero_div,affine,1,0,4.84813,18.50500,0.01563,3.96700,0.01400,0.62900,TRUE,TRUE,0.1069,0.0625,1.4926
+PosteriorDB,wells_data-wells_dist100_model,2,zero_div,affine,1,0,0.34226,49.76100,0.00634,4.03500,0.00723,0.73000,TRUE,TRUE,0.0485,0.0467,0.2666
+Stan Discourse,d_10740_error_cannot_allocate_vector,1,zero_div,affine,1,2,0.05523,4.29600,0.02294,2.73200,0.00792,0.23900,TRUE,TRUE,0.0244,0.0188,0.0141
+Stan Discourse,d_10909_improving_estimates_for_fast,103,zero_div,affine,1,2,10.65843,18.61600,0.11649,3.51300,0.19962,14.30200,FALSE,FALSE,2.4175,13.2407,9.2216
+Stan Discourse,d_12032_cannot_recover_discontinuity,115,divergent,woodbury,1,2,0.31496,9.05300,0.53541,25.48500,0.67870,53.11300,FALSE,FALSE,2.7310,14.6204,22.1290
+Stan Discourse,d_12169_unable_to_retrieve_parameter,309,divergent,affine,1,2,5.79655,181.56900,0.02081,5.32500,0.04410,2.85600,TRUE,FALSE,2.3630,5.2565,9.5480
+Stan Discourse,d_12750_intermittent_segfaults_with_,2,zero_div,affine,1,2,0.14606,8.10300,0.01418,1.69900,0.00739,0.34800,TRUE,TRUE,0.0381,0.0576,0.0331
+Stan Discourse,d_13830_warning_messages_with_lkj_co,6,zero_div,normal_crossing,1,0,0.26949,42.40600,2.03616,27.18100,0.01886,0.95700,TRUE,FALSE,0.0433,0.1381,0.3156
+Stan Discourse,d_13907_normal_id_glm,3,zero_div,affine,1,0,0.96224,16.88300,0.01808,3.91900,0.00677,0.75600,TRUE,TRUE,0.0130,0.0168,0.0477
+Stan Discourse,d_14334_lognormal_hierarchical_distr,6,zero_div,normal_crossing,1,3,0.24086,13.91400,0.03561,6.36100,0.01916,1.56000,TRUE,FALSE,0.0826,0.0948,0.0532
+Stan Discourse,d_14513_init_and_cholesky_factor_cor,20,zero_div,normal_crossing,1,3,2.27751,41.78900,12.54248,157.74100,0.02610,4.95800,TRUE,FALSE,0.3264,0.7056,1.5834
+Stan Discourse,d_14995_multivariate_normal_data_cov,9,zero_div,affine,1,0,0.64995,19.48800,10.81648,100.06800,0.00627,0.70800,TRUE,FALSE,1.4007,7.3305,10.1342
+Stan Discourse,d_15558_fitting_a_multi_level_model_,6,zero_div,normal_crossing,1,1,0.28918,13.00700,0.07459,11.18800,0.01512,1.74200,TRUE,FALSE,0.0345,0.0365,0.0295
+Stan Discourse,d_15918_are_jacobian_adjustments_nec,203,zero_div,affine,1,2,0.43889,15.44000,1.01369,99.88900,0.33264,18.88200,FALSE,FALSE,1.7032,1.9417,2.6710
+Stan Discourse,d_16499_error_running_stan_model_wit,6,zero_div,affine,1,1,0.71578,6.11500,1.83264,32.19800,0.00726,0.71600,TRUE,FALSE,0.6089,6.5317,4.5220
+Stan Discourse,d_17059_binomial_function_and_popula,1,zero_div,affine,1,2,0.37889,5.16200,0.00380,3.82300,0.01329,0.39000,TRUE,TRUE,0.0356,0.0817,0.1346
+Stan Discourse,d_17477_rstudio_aborting_after_succe,3,zero_div,affine,1,1,0.23981,36.16200,0.02392,1.46200,0.02633,0.52900,TRUE,TRUE,0.0287,0.0153,0.0907
+Stan Discourse,d_17544_model_runs_in_rstan_but_not_,1,zero_div,affine,1,0,0.07315,1.37500,0.01967,2.52300,0.00403,0.91500,TRUE,TRUE,0.0086,0.0106,0.0137
+Stan Discourse,d_17664_problem_with_r_update_to_4_0,10,divergent,projective_blowup+normal_crossing,1,3,0.15095,9.45800,0.21588,14.45500,0.02259,1.63600,TRUE,FALSE,0.1127,0.0471,0.0521
+Stan Discourse,d_17740_bernoulli_variables_in_gener,2,zero_div,affine,1,3,0.30599,11.09300,0.00659,1.67100,0.00860,0.73500,TRUE,TRUE,0.0461,0.0406,0.0456
+Stan Discourse,d_17799_random_but_consistent_c_stac,6,zero_div,affine,1,2,1.17808,60.09000,0.47731,25.45900,0.04306,14.03300,FALSE,FALSE,0.9526,4.4927,10.6643
+Stan Discourse,d_17800_why_do_model_estimates_chang,6,zero_div,affine,1,2,1.06368,61.75100,0.07812,25.76500,0.05157,5.97900,FALSE,FALSE,0.9035,4.4055,9.7134
+Stan Discourse,d_19453_scale_parameter_is_0_but_mus,2,zero_div,normal_crossing,1,1,0.07188,4.19000,0.03067,1.11800,0.01946,1.01900,TRUE,TRUE,0.0216,0.0228,0.0172
+Stan Discourse,d_19997_reparameterizing_multiple_ca,1,zero_div,affine,1,0,0.73952,268.26100,0.02902,3.70500,0.01502,0.18700,TRUE,TRUE,0.0123,0.0146,0.0201
+Stan Discourse,d_20084_truncation_with_vectorized_s,2,divergent,normal_crossing,1,3,0.95812,46.05500,0.24862,5.45200,0.01560,0.10200,TRUE,FALSE,0.0878,0.1650,0.4072
+Stan Discourse,d_20608_partial_pooling_in_generated,4,zero_div,low_rank,1,0,4.75497,26.39500,6.34304,18.25400,0.00836,0.59400,TRUE,FALSE,0.5228,3.8597,4.4333
+Stan Discourse,d_20692_correct_log_likelihood_formu,3,zero_div,projective_blowup,1,1,0.13262,9.45600,0.05333,3.75700,0.00872,0.66200,TRUE,TRUE,0.0326,0.0396,0.0336
+Stan Discourse,d_20994_problems_with_crashing_r_ses,30,zero_div,affine,1,1,NA,NA,0.02070,3.27500,0.01371,1.24500,TRUE,TRUE,0.2942,0.2834,35.2810
+Stan Discourse,d_21004_using_map_rect_with_multiple,753,zero_div,affine,1,2,14.99062,51.12700,5.32077,69.22500,5.30980,100.00000,FALSE,FALSE,5.1570,11.5974,20.4245
+Stan Discourse,d_21413_gaussian_process_prediction,103,divergent,affine,1,2,0.21689,6.28000,0.14356,3.76600,0.08884,3.29700,TRUE,FALSE,1.5699,7.5086,5.6192
+Stan Discourse,d_2172_algebraic_sovler_problems_la,11,zero_div,normal_crossing,1,1,0.40480,13.62700,1.42716,33.04800,0.01164,0.95700,TRUE,FALSE,0.0595,0.0758,0.0543
+Stan Discourse,d_23573_specifying_adapt_delta_crash,2,zero_div,affine,1,0,233.49744,532.46100,0.01949,4.55900,0.00869,0.94100,TRUE,TRUE,0.0161,0.0164,0.0287
+Stan Discourse,d_24607_parallelization_in_cmdstanr_,1000,zero_div,affine,1,2,0.44591,21.17500,0.02908,23.35500,1.05994,78.76100,FALSE,FALSE,6.1452,6.6530,5.2221
+Stan Discourse,d_24777_mixture_between_non_exchange,10,divergent,projective_blowup,1,1,0.29116,17.99700,2.55560,95.41200,0.01420,2.25600,TRUE,FALSE,0.0564,0.1348,0.2476
+Stan Discourse,d_24994_two_level_correlation_matrix,30,zero_div,affine,1,2,0.35334,10.54900,7.52652,169.30100,0.03407,3.24300,TRUE,FALSE,0.2099,0.4293,0.4473
+Stan Discourse,d_25017_problem_using_rstan_read_sta,415,zero_div,affine,1,2,0.44682,18.22600,4.66392,94.55000,9.46281,79.55100,FALSE,FALSE,2.7962,10.2870,11.2245
+Stan Discourse,d_25407_sampling_from_the_prior_why_,1,divergent,normal_crossing,1,0,0.01490,152.36700,0.57641,613.84000,0.00686,0.59900,TRUE,FALSE,0.0115,0.0258,0.0165
+Stan Discourse,d_25426_specifying_prior_parameter_i,1,zero_div,affine,1,0,0.08196,2.34200,0.02130,3.49500,0.00262,0.02500,TRUE,TRUE,0.0083,0.0105,0.0144
+Stan Discourse,d_25877_when_is_log_mix_preferable_t,1,zero_div,affine,1,0,0.73930,0.49200,0.01810,3.07500,0.00213,0.29000,TRUE,TRUE,0.0929,0.0729,0.4253
+Stan Discourse,d_27010_marginalizing_over_unobserve,10,zero_div,normal_crossing,1,0,0.42101,8.43100,0.05060,4.97400,0.01169,0.74200,TRUE,TRUE,0.1012,0.0538,0.3134
+Stan Discourse,d_27271_integrated_loo_with_a_pglmm,105,timeout_or_error,affine,1,2,NA,NA,NA,NA,0.05690,3.17400,TRUE,FALSE,0.9708,120.0000,0.5791
+Stan Discourse,d_27769_un_vectorizing_a_multinormal,9,zero_div,normal_crossing,1,0,0.33044,46.52300,13.69037,74.88500,0.00957,0.66200,TRUE,FALSE,0.0933,0.3652,0.8676
+Stan Discourse,d_27908_fitting_a_poisson_latent_spa,41,zero_div,normal_crossing,1,3,0.58558,86.69600,0.67927,15.64100,0.56051,18.61400,FALSE,FALSE,0.4110,1.3547,2.3819
+Stan Discourse,d_29172_help_with_non_linear_model_l,4,divergent,normal_crossing,1,1,0.20189,61.67200,0.00784,7.67700,0.01286,1.43000,TRUE,FALSE,0.0324,0.0377,0.1344
+Stan Discourse,d_31066_order_of_one_pair_flipped_us,55,divergent,affine,1,2,0.27564,57.58100,1.46833,2970.12400,0.35688,21.60500,FALSE,FALSE,0.2609,0.2987,0.2512
+Stan Discourse,d_3175_ways_to_use_data_in_cmdstan,3,zero_div,projective_blowup,1,0,0.14630,53.90000,0.01535,28.52900,0.00590,1.62000,TRUE,FALSE,0.0197,0.0358,0.0310
+Stan Discourse,d_335_fitting_a_discrete_integer_m,3,zero_div,normal_crossing,1,3,0.20710,5.75500,0.05338,1.67700,0.01824,0.25600,TRUE,TRUE,0.0553,0.0373,0.0287
+Stan Discourse,d_3781_help_drawing_from_the_poster,3,zero_div,affine,1,0,0.57629,9.05800,0.01953,4.27500,0.00343,1.44300,TRUE,TRUE,0.0249,0.1516,0.3621
+Stan Discourse,d_3791_help_with_a_very_simple_exam,3,zero_div,affine,1,0,0.18203,50.64800,0.05475,2.92500,0.01243,1.43700,TRUE,TRUE,0.0328,0.2296,0.6338
+Stan Discourse,d_4959_built_in_constrain_vs_user_t,2,divergent,normal_crossing,1,0,0.12910,23.23800,0.21962,48.94700,0.00844,0.50000,TRUE,FALSE,0.0129,0.0252,0.0188
+Stan Discourse,d_5230_linear_parallell_regression,5,zero_div,affine,1,0,2.72929,13.00700,0.01929,6.40700,0.00468,0.53600,TRUE,FALSE,0.6362,0.4832,5.2235
+Stan Discourse,d_5334_mixed_effects_model_cannot_r,26,divergent,normal_crossing,1,3,3.42814,77.56600,122.92037,300.77700,11.36854,108.30900,FALSE,FALSE,0.2568,1.3474,4.1705
+Stan Discourse,d_5996_has_the_behavior_of_log_sum_,1,zero_div,normal_crossing,1,0,0.00268,4.10900,0.06274,9.11400,0.00502,0.75400,TRUE,FALSE,0.0121,0.0269,0.0210
+Stan Discourse,d_6338_rstan_stuck_after_iterations,6,zero_div,affine,1,0,0.78406,10.76800,3.85530,50.05400,0.00681,0.66100,TRUE,FALSE,0.8687,4.7814,4.8177
+Stan Discourse,d_7065_r_session_aborted_when_repli,41,divergent,normal_crossing,1,2,0.72718,25.29500,14.31029,479.30700,0.01635,1.45100,TRUE,FALSE,1.8370,11.5868,80.5266
+Stan Discourse,d_7185_are_transformed_parameters_i,3,zero_div,affine,1,0,1.93833,14.57000,0.45898,17.21600,0.00762,1.07500,TRUE,FALSE,0.0527,0.2392,0.5952
+Stan Discourse,d_7302_is_optimizing_function_givin,1,zero_div,affine,1,2,0.01924,0.24100,0.01380,2.11300,0.00781,0.23800,TRUE,TRUE,0.0252,0.0236,0.0148
+Stan Discourse,d_8667_poisson_and_its_expected_val,2,zero_div,normal_crossing,1,1,0.19863,16.60100,0.01747,1.52000,0.01694,1.25400,TRUE,TRUE,0.0203,0.0222,0.0194
+Stan Discourse,d_8999_identify_change_points_in_mu,10,divergent,projective_blowup,1,3,0.50827,76.72900,69.42313,379.61100,0.24480,26.46100,FALSE,FALSE,0.1486,0.5028,2.1018
+Stan Discourse,d_9066_building_a_multivariate_nonl,63,zero_div,affine,1,2,0.09520,15.06300,0.04205,40.43800,0.01338,10.25600,FALSE,FALSE,0.2664,120.0000,0.2023
+Stan Discourse,d_9831_persistent_windows_issues_wi,14,zero_div,affine,1,3,0.26588,19.74600,0.22446,10.98500,0.02369,3.36600,TRUE,FALSE,0.1558,0.1470,0.2048

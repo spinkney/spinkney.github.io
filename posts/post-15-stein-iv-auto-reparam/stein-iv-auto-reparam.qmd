@@ -3,13 +3,17 @@ title: "Inside WeftMC's Variational Engine, Structural Diagnostics, and Automati
 author: "Sean Pinkney"
 date: "2026-12-05"
 categories: [stan, variational-inference, parameterizations, hierarchical-models]
-description: "How WeftMC's low-rank Stein-IV operator, mini-batch WAIVES and SVRG-Stein estimators, and PSIS-gated C++17 NUTS refinement work, how weftmc.diagnose extracts collinearity ridges and centering weights from score geometry, and how weftmc.reparameterize_stan rewrites Stan 2.36+ programs with exact Jacobians."
+description: "How WeftMC's low-rank Stein-IV operator, Singularity-Resolved pure VI (SR-WeftVI, 0 s MCMC across 117 PosteriorDB and Stan Discourse models), mini-batch WAIVES and SVRG-Stein estimators, and PSIS-gated C++17 NUTS refinement work, how weftmc.diagnose extracts collinearity ridges and centering weights from score geometry, and how weftmc.reparameterize_stan rewrites Stan 2.36+ programs with exact Jacobians."
 image: thumbnail.png
 bibliography: references.bib
 resources:
   - stein-iv-ablation.csv
   - stein-iv-bias.csv
   - vi-se-recovery.csv
+  - sr-weftvi-ablation.csv
+  - sr-weftvi-comparison.csv
+  - sr-weftvi-by-regime.csv
+  - sr-weftvi-per-model-117.csv
   - advisor-j2-curve.csv
   - advisor-diagnostics.csv
   - reparam-benchmarks.csv
@@ -30,20 +34,21 @@ $$
 \mathbb{E}_{x \sim \mathcal{N}(m, \Sigma)}\!\left[(x - m)\,\nabla_x \log \pi(x)^\top\right] = -I_d, \qquad \mathbb{E}_{x \sim \mathcal{N}(m, \Sigma)}\!\left[-\nabla_x^2 \log \pi(x)\right] = \Sigma^{-1}.
 $$
 
-Fitting a Gaussian variational approximation through this identity dates to Opper and Archambeau [@opper2009]. Recent score-based Gaussian variational methods include Gaussian Score Matching VI (GSM-VI) [@modi2023], Batch and Match (BaM) [@cai2024], and Fisher-divergence preconditioning for Hamiltonian Monte Carlo [@seyboldt2026]. Three other ingredients also come directly from prior work: quasi-Newton variational initialization and importance resampling follow Pathfinder [@zhang2022], Pareto-smoothed importance sampling (PSIS) tail diagnostics $\hat{k}$ follow @yao2018 and @vehtari2024, and weak-form bump test functions as instrumental variables for noisy dynamical equations come from Weak SINDy [@messenger2021wsindy] and WAIVES [@ruzayqat2026waives].
+Fitting a Gaussian variational approximation through this identity dates to Opper and Archambeau [@opper2009]. Recent score-based Gaussian variational methods include Gaussian Score Matching VI (GSM-VI) [@modi2023], Batch and Match (BaM) [@cai2024], and Fisher-divergence preconditioning for Hamiltonian Monte Carlo [@seyboldt2026]. Six other ingredients also come directly from prior work: quasi-Newton variational initialization and importance resampling follow Pathfinder [@zhang2022], Pareto-smoothed importance sampling (PSIS) tail diagnostics $\hat{k}$ follow @yao2018 and @vehtari2024, weak-form bump test functions as instrumental variables for noisy dynamical equations come from Weak SINDy [@messenger2021wsindy] and WAIVES [@ruzayqat2026waives], algebraic blow-up of singular parameter spaces and post-blow-up normal-crossing densities follow Watanabe's singular learning theory [@watanabe2009], four-parameter skewness and tail warps use the Sinh-Arcsinh family of Jones and Pewsey [@jones2009sas], and multi-chart importance pooling uses deterministic defensive mixtures [@owen2000is].
 
-What WeftMC builds on top of those foundations comes down to four mechanisms in the variational and diagnostic core, followed by an automatic Stan source rewriter:
+What WeftMC builds on top of those foundations comes down to five mechanisms in the variational and diagnostic core, followed by an automatic Stan source rewriter:
 
 1. **Split-probe instrumental-variable (`Stein-IV`) low-rank + diagonal factorization (`stein_vi.hpp`).** Plain Gaussian score matching sets $z = u \sim \mathcal{N}(0, I_d)$. When $d$ is large and $K \ll d$ antithetic probe pairs are used both to select a rank-$r$ subspace $Q_k$ from the largest sample score residuals $Y - \Lambda U$ and to estimate the residual diagonal precision $\Lambda$ on the orthogonal complement $\Pi_\perp = I_K - Q_k Q_k^\top$, the projection $\Pi_\perp$ depends on $U$ and biases the residual diagonal precision downward on the selected coordinates. WeftMC splits each probe as $u_k = \alpha z_k + \sqrt{1 - \alpha^2}\,\varepsilon_k$ ($\alpha = 0.8$) and instruments $(U, Y)$ with $Z$ via $(z_j^\top \Pi_\perp y_j)/(z_j^\top \Pi_\perp u_j)$, followed by a second $r$-dimensional subspace IV solve and held-out ELBO step damping.
-2. **48-gradient odd log-curvature funnel detection and $O(d \cdot r)$ triangular transport (`transport.hpp`, `stein_vi.hpp`).** Whereas GSM-VI, BaM, and Pathfinder fit symmetric Gaussians, WeftMC evaluates 24 antithetic pairs (48 gradients) and uses smoothed odd log-curvature differences $\tfrac{1}{2}\bigl[\log\sqrt{(z_j g_j^+)^2 + 0.05^2} - \log\sqrt{((-z_j) g_j^-)^2 + 0.05^2}\bigr]$ to identify hierarchical scale parents and modulated child fibers at arbitrary dimension $d$, fitting a triangular `HierarchicalTransport` (or a nonlinear subspace `LowRankTransport` along residual score directions) on top of $B_0$ only when held-out reverse KL improves over the affine Gaussian.
+2. **48-gradient odd log-curvature funnel detection and $O(d \cdot r)$ triangular transport (`transport.hpp`, `stein_vi.hpp`).** Whereas GSM-VI, BaM, and Pathfinder fit symmetric Gaussians, WeftMC evaluates 24 antithetic pairs (48 gradients) and uses smoothed odd log-curvature differences $\tfrac{1}{2}\bigl[\log\sqrt{(z_j g_j^+)^2 + 0.05^2} - \log\sqrt{((-z_j) g_j^-)^2 + 0.05^2}\bigr]$ to identify hierarchical scale parents and modulated child fibers at arbitrary dimension $d$, fitting nonlinear hierarchical or Woodbury transports on top of $B_0$ only when held-out reverse KL improves over the affine Gaussian.
 3. **`Panel WAIVES` and cross-fitted `SVRG-Stein` for mini-batches (`minibatch_vi.py`).** Ruzayqat, Bortz, and Dukić [@ruzayqat2026waives] formulated WAIVES for a single long SDE trajectory; WeftMC adapts it into a short-horizon, multi-chain panel IV across $C \in \{8, 16\}$ dispersed chains around the mode so stochastic drift estimates $-P_w$ without the Mandt–Hoffman–Blei gradient-noise bias ($\Sigma_{\mathrm{SG}} \ne P_w$) [@mandt2017sgd]. On replayable mini-batches, `SVRG-Stein` evaluates antithetic pairs on shared batches—canceling both the full-data SVRG anchor and zero-order mini-batch noise—and splits probes into two folds (subspace discovery vs. out-of-sample precision) to prevent subspace overfitting.
-4. **PSIS-gated C++17 Stein-chart trajectory refinement and $O(d \cdot r)$ structural diagnostics (`weft_kernel.cpp`, `insights.py`).** Pathfinder and ADVI stop at static importance resampling even when $\hat{k} \ge 0.5$ ($\mathbb{E}[w^2] = \infty$). WeftMC reuses the Stein-IV operator $B_0$ both to extract closed-form $O(d \cdot r)$ variance-inflation ridge ratios $\rho_j = \sigma_{\mathrm{marg}, j}/\sigma_{\mathrm{cond}, j}$ and partial-centering weights $\hat{\lambda}_g$ (`weftmc.diagnose`), and—whenever $\hat{k} > 0.5$—to precondition four short parallel C++17 NUTS chains (`weft_refine_vi_stan`, `weft_refine_vi_callback`) so skewed or boundary-coupled posteriors recover calibrated standard errors.
+4. **PSIS-gated C++17 Stein-chart trajectory refinement and $O(d \cdot r)$ structural diagnostics (`weft_kernel.cpp`, `insights.py`).** Pathfinder and ADVI stop at static importance resampling even when $\hat{k} \ge 0.5$ ($\mathbb{E}[w^2] = \infty$). WeftMC reuses the Stein-IV operator $B_0$ both to extract closed-form $O(d \cdot r)$ variance-inflation ridge ratios $\rho_j = \sigma_{\mathrm{marg}, j}/\sigma_{\mathrm{cond}, j}$ and partial-centering weights $\hat{\lambda}_g$ (`weftmc.diagnose`), and—when `refine="auto"` and $\hat{k} > 0.5$—to precondition four short parallel C++17 NUTS chains (`weft_refine_vi_stan`, `weft_refine_vi_callback`).
+5. **Singularity-resolved pure VI (`SR-WeftVI` / `weftmc.fit_sr_vi`, `refine="never"`, `0 s` MCMC).** Even without a single HMC/NUTS transition or source rewrite, `SR-WeftVI` prevents L-BFGS funnel-throat collapse via cone-safe multi-scout arrest and batch-HVP Newton polish, resolves scale-parent singularities with a two-chart projective blow-up competing against `WoodburyConditionalTransport` plus Sinh-Arcsinh normal-crossing marginal warps across a multi-chart QMC atlas, and—whenever initial PSIS has $\hat{k} > 0.35$—runs two or three forward log-density-only (`score=False`, zero autodiff) split-tail latent AIS rounds. Across 58 PosteriorDB and 59 converged-reference Stan Discourse models, `SR-WeftVI` reaches `101/117` (`86.3%`) strict moment accuracy in `46.4 s` (`0 s` MCMC), including `13/20` divergent models where `Stan ADVI` and prior pure `WeftVI` score `0/20`.
 
-Pairing `diagnose` with **`weftmc.reparameterize_stan` (`reparam.py`)** closes the loop on Stan 2.36+ models: without touching the `model` block, it rewrites declarations in `parameters`, reconstructs the original variable names in dependency order inside `transformed parameters`, and accumulates exact log-determinants via `jacobian +=`. Sections 2, 3, and 4 examine `fit_vi`, `diagnose`, and `reparameterize_stan` in detail.
+Pairing `diagnose` with **`weftmc.reparameterize_stan` (`reparam.py`)** closes the loop on Stan 2.36+ models: without touching the `model` block, it rewrites declarations in `parameters`, reconstructs the original variable names in dependency order inside `transformed parameters`, and accumulates exact log-determinants via `jacobian +=`. Sections 2, 3, and 4 examine `fit_vi` / `fit_sr_vi`, `diagnose`, and `reparameterize_stan` in detail.
 
 ---
 
-## 2. Inside `weftmc.fit_vi`: Stein-IV Precision, Funnel Transports, Mini-Batch IV, and PSIS-Gated Refinement
+## 2. Inside `weftmc.fit_vi` and `fit_sr_vi`: Stein-IV Precision, Funnel Transports, Mini-Batch IV, and Singularity-Resolved Pure VI
 
 ```{r}
 #| label: setup
@@ -398,9 +403,177 @@ disp_vr <- data.frame(
 kable(disp_vr, row.names = FALSE, align = c("l", "l", "r", "r", "r", "r", "r", "r", "r"))
 ```
 
-@fig-psis-se-recovery and @tbl-vi-se-recovery show both sides of the gate. On `funnel (reparam)` ($\hat{k} = -1.657$), `arK (reparam)` ($\hat{k} = +0.192$), and `arma11 (reparam)` ($\hat{k} = +0.248$), `refine="auto"` executes zero extra gradients and matches reference NUTS standard deviations to within $2\%$ in $3$–$34\text{ ms}$. Above $\hat{k} = 0.5$, static importance resampling understates uncertainty: on Rosenbrock's `banana_2d` ($\hat{k} = +0.637$), `refine=False` puts $\operatorname{SD}(z_2)$ at $25.7\%$ of truth ($-0.883 \pm 0.419$ vs. $0.000 \pm 1.629$), while `refine="auto"` lifts the ratio to $75.4\%$ ($-0.156 \pm 1.228$) in $27\text{ ms}$. On the stiff Michaelis–Menten ODE `one_comp_mm_elim_abs` ($\hat{k} = +0.604$), $\operatorname{SD}(K_m)$ rises from $51.2\%$ to $78.6\%$ of reference NUTS in $3.52\text{ s}$, and on `sir_pred (reparam)` ($\hat{k} = +0.935$), $\operatorname{SD}(R_0)$ moves from $89.9\%$ to $105.1\%$ in $0.43\text{ s}$.
+@fig-psis-se-recovery and @tbl-vi-se-recovery show both sides of the trajectory-refinement gate. On `funnel (reparam)` ($\hat{k} = -1.657$), `arK (reparam)` ($\hat{k} = +0.192$), and `arma11 (reparam)` ($\hat{k} = +0.248$), `refine="auto"` executes zero extra gradients and matches reference NUTS standard deviations to within $2\%$ in $3$–$34\text{ ms}$. Above $\hat{k} = 0.5$, static importance resampling from an affine chart understates uncertainty: on Rosenbrock's `banana_2d` ($\hat{k} = +0.637$), single-chart `refine=False` puts $\operatorname{SD}(z_2)$ at $25.7\%$ of truth ($-0.883 \pm 0.419$ vs. $0.000 \pm 1.629$), while `refine="auto"` lifts the ratio to $75.4\%$ ($-0.156 \pm 1.228$) in $27\text{ ms}$. On the stiff Michaelis–Menten ODE `one_comp_mm_elim_abs` ($\hat{k} = +0.604$), $\operatorname{SD}(K_m)$ rises from $51.2\%$ to $78.6\%$ of reference NUTS in $3.52\text{ s}$, and on `sir_pred (reparam)` ($\hat{k} = +0.935$), $\operatorname{SD}(R_0)$ moves from $89.9\%$ to $105.1\%$ in $0.43\text{ s}$.
 
-One limitation of coordinate-space optimization is worth stating directly. On centered `eight_schools` (`theta ~ normal(mu, tau)`), the joint density in unconstrained $(\mu, \log\tau, \theta)$ diverges to $+\infty$ along the funnel neck as $\tau \to 0$ and $\theta_j \to \mu$. Any mode-seeking anchor finder in centered coordinates collapses to $\tau \approx 10^{-9}$, where local curvature is degenerate before refinement even begins. Fixing a centered funnel requires changing the parameterization itself—which is why `eight_schools (reparam)` in @tbl-vi-se-recovery is produced by `weftmc.diagnose` and `weftmc.reparameterize_stan`.
+### 2.5 Singularity-Resolved Pure VI (`SR-WeftVI` / `fit_sr_vi`, `0 s` MCMC)
+
+Why did early pure-VI runs (`refine="never"`, zero MCMC transitions) score only `41/117` (`35.0%`) strict moment accuracy across PosteriorDB and Stan Discourse—and `0/20` on models where HMC produces divergences? Inspecting the failures exposed four distinct geometric singularities:
+
+1. **Unbounded funnel-cone descent.** On centered `eight_schools` (`theta ~ normal(mu, tau)`), the unconstrained log density $\log\pi(\mu, \log\tau, \theta)$ diverges to $+\infty$ along the zero-volume throat $\tau \to 0$, $\theta_j \to \mu$. Any unconstrained mode-seeking L-BFGS path rides $U(q) = -\log\pi(q) \to -\infty$ down to $\tau \approx 10^{-9}$, where local curvature explodes before Stein-IV probing even starts.
+2. **Rank-deficient Fisher curvature and multi-block parent hierarchies.** On collinear predictors and multi-group random-effect or Gaussian-process models (`mcycle_gp`, `d_25017`), single-trajectory L-BFGS secants miss flat directions, and a global single-parent correlation threshold (`sub_r2 > 0.55`) misses scale parents that modulate only one block of children among many.
+3. **Post-blow-up normal-crossing skewness and secondary basins.** In Watanabe's resolution of singularities [@watanabe2009], blowing up a scale pole $x_c = u_c \cdot s_p(x_p)$ introduces the Jacobian factor $s_p(x_p)^m$, canceling the $s_p(x_p)^{-m}$ likelihood pole and leaving *normal-crossing* / log-generalized-gamma coordinates whose densities behave locally like $|w|^\lambda \exp(-\beta e^{k w})$—asymmetric and heavy-tailed rather than Gaussian. When multiple basins exist, picking the lowest potential energy $U(m)$ instead of volume-corrected ELBO picks the narrowest spike.
+4. **Pareto-heavy importance tails ($\hat{k} > 0.35$) on single-pass proposals.** Even after chart desingularization, moderate skewness or Student-$t$/LKJ boundary curvature can leave $\hat{k} \in (0.35, 0.75)$, where static single-shot SIR loses effective sample size.
+
+`SR-WeftVI` (`weftmc.fit_sr_vi`, or `fit_vi(..., refine="never")`) resolves these four pathologies inside the variational engine with strictly zero HMC or NUTS transitions:
+
+1. **Cone-safe multi-scout localization and spectral-floored batch-HVP Newton polish (`variational_pilot.hpp`, `stein_vi.hpp`).** Up to $8$ dispersed L-BFGS scouts ($d \le 16$; $4$ scouts for $d > 16$) run with a dedicated line-search budget reserved for Scout 0 so stalled outer paths cannot starve the primary scout. During descent, each scout monitors inverse-secant scale floors (`min_diag < 1e-8`) and sustained gradient blow-up ($\|\nabla U\| > 30 \min \|\nabla U\|$ over $\ge 3$ consecutive steps after iteration 18): when funnel-neck collapse is detected, the scout arrests descent and restores its pre-neck bulk snapshot rather than collapsing onto $\tau \to 0$. Candidate anchors are polished by batch finite-difference Hessian-vector products ($2d$ coordinate probes for $d \le 24$; $\le 20$ secant-subspace + Rademacher probes for $d > 24$) with a spectral floor and 2 damped Newton steps, then ranked by held-out Gaussian ELBO ($\mathbb{E}[\log\pi(x)] + \log|\det B_0| + \tfrac{d}{2}(1 + \log 2\pi)$) so zero-volume density spikes lose to bulk posterior volume.
+2. **Two-chart projective blow-up vs. Woodbury conditional transport (`transport.hpp`).** Cluster-level odd log-curvature regression (`sub_r2 > 0.18` with top-children $R^2 \ge 0.32$) detects block-specific scale parents and fits a two-chart `ProjectiveBlowupTransport` (pairing a deep-neck exponential/softplus chart with a bulk chart):
+
+   $$
+   x_j = c_j + \exp\!\left(\tfrac{1}{2} s_j(u)\right) z_j, \qquad s_j(u) = a_j + g_j^\top \tanh(u / \tau_u) + \alpha_j \psi_{\mathrm{asym}}\!\bigl(u_{p(j)}\bigr),
+   $$
+
+   with empirical-Bayes block shrinkage across sibling fibers when $m \ge 24$. On $4 \le d \le 128$, `ProjectiveBlowupTransport` competes head-to-head on held-out ELBO against `WoodburyConditionalTransport` ($P(h) = \Lambda_0 + W(h) W(h)^\top$), adopting whichever chart achieves higher out-of-sample evidence.
+3. **Sinh-Arcsinh normal-crossing warps and DMIS QMC chart atlas (`transport.hpp`, `vi.py`).** To match asymmetric normal-crossing marginals after blow-up, each coordinate composes a Jones–Pewsey Sinh-Arcsinh warp [@jones2009sas],
+
+   $$
+   T_{\varepsilon_j, \delta_j}(z_j) = \sinh\!\left(\delta_j^{-1}\bigl(\operatorname{asinh}(z_j) + \varepsilon_j\bigr)\right),
+   $$
+
+   and distinct scout charts within $8.5$ nats of the highest-ELBO chart are combined into an ELBO-weighted atlas evaluated with deterministic mixture importance weights $q_{\mathrm{mix}}(x) = \sum_{c=1}^C w_c q_c(x)$ [@owen2000is] over scrambled Sobol quasi-Monte Carlo points ($d \le 256$; antithetic stratified draws for $d > 256$).
+4. **PSIS-triggered zero-gradient (`score=False`) split-tail latent AIS (`vi.py`).** When the chart or atlas already satisfies $\hat{k} \le 0.35$ and $\widehat{\mathrm{ESS}}/M \ge 0.40$, `SR-WeftVI` finishes immediately with zero additional target calls. Otherwise, it executes two or three batched forward-density-only (`bs_log_density`, `score=False`—zero reverse-mode autodiff sweeps) adaptive importance sampling rounds (`2,048` draws/round) in latent $z$-space. Each round fits an invertible $O(d \cdot r)$ `_LatentNCProposal` combining a split-tail asymmetric-exponent Sinh-Arcsinh map (`tail_pos`, `tail_neg` up to $1.62$ with closed-form rationalized inverse plus one Newton polish step) and an orthogonal eigenbasis ($d \le 8$, zero Marchenko–Pastur shrinkage) or low-rank covariance update (with scale floor $\ge 0.985$ when $\hat{k} > 0.38$ and James–Stein mean-shift soft-thresholding at $d \ge 128$), before PSIS-smoothed systematic SIR resampling.
+
+```{r}
+#| label: fig-sr-weftvi-corpus
+#| fig-cap: 'Singularity-Resolved WeftVI (`SR-WeftVI`, `refine = "never"`, `0 s` MCMC) across 58 PosteriorDB gold-reference models and 59 converged-reference Stan Discourse models (`sr-weftvi-ablation.csv`, `sr-weftvi-per-model-117.csv`; 4,000 draws, 4 threads). Left: four-stage singularity-resolution ablation showing strict moment-accuracy pass rate (`AccOK`: RMSE $|z| \le 0.10$ SD and SD MAE $\le 5\%$). Right: per-model point-estimate error (`RMSE |z|`, log10 scale) of baseline `WeftVI` versus `SR-WeftVI` across all 117 reference models, stratified by whether `Stan NUTS` / `Nutpie` had zero or nonzero divergences.'
+#| fig-width: 11.2
+#| fig-height: 4.8
+#| warning: false
+#| message: false
+
+ab_sr <- read.csv("sr-weftvi-ablation.csv", stringsAsFactors = FALSE)
+pm_sr <- read.csv("sr-weftvi-per-model-117.csv", stringsAsFactors = FALSE, na.strings = "NA")
+
+ab_ref <- subset(ab_sr, suite %in% c("posteriordb_58", "discourse_converged_59"))
+ab_ref$suite_lbl <- factor(
+  ab_ref$suite,
+  levels = c("posteriordb_58", "discourse_converged_59"),
+  labels = c("PosteriorDB (n = 58)", "Stan Discourse Ref (n = 59)")
+)
+ab_ref$stage_lbl <- factor(
+  ab_ref$stage,
+  levels = c(
+    "baseline WeftVI proposal",
+    "baseline WeftVI PSIS-SIR",
+    "SR-WeftVI pure chart",
+    "SR-WeftVI final"
+  ),
+  labels = c(
+    "1. Baseline\nWeftVI\n(1 chart)",
+    "2. + PSIS-SIR\nresampling",
+    "3. + Blow-up,\nSAS & QMC\natlas",
+    "4. SR-WeftVI\n(+ 0-grad\nlatent AIS)"
+  )
+)
+
+p_abl <- ggplot(ab_ref, aes(x = stage_lbl, y = pass_acc_pct, fill = suite_lbl)) +
+  geom_col(position = position_dodge(width = 0.72), width = 0.64) +
+  geom_text(
+    aes(label = sprintf("%d/%d\n(%.0f%%)", pass_acc, n_models, pass_acc_pct)),
+    position = position_dodge(width = 0.72),
+    vjust = -0.28,
+    lineheight = 0.92,
+    size = 2.8,
+    fontface = "bold",
+    color = blog_colors$text
+  ) +
+  scale_y_continuous(limits = c(0, 116), breaks = seq(0, 100, 25), labels = function(x) paste0(x, "%")) +
+  scale_fill_manual(values = c(blog_colors$teal, blog_colors$blue), name = NULL) +
+  labs(
+    title = "Four-Stage Singularity-Resolution Ablation",
+    subtitle = "Strict AccOK (0 s MCMC across all four stages)",
+    x = NULL,
+    y = "Models passing strict AccOK (%)"
+  ) +
+  theme_blog(base_size = 10.2)
+
+pm_ok <- subset(pm_sr, !is.na(weftvi_rmse_z) & !is.na(sr_rmse_z))
+pm_ok$w_clip <- pmin(pmax(pm_ok$weftvi_rmse_z, 1e-3), 25.0)
+pm_ok$s_clip <- pmin(pmax(pm_ok$sr_rmse_z, 1e-3), 25.0)
+pm_ok$reg_lbl <- factor(
+  ifelse(pm_ok$regime == "divergent", "Divergent in Stan/Nutpie (13/20 AccOK)", "Zero divergences (87/96 AccOK)"),
+  levels = c("Zero divergences (87/96 AccOK)", "Divergent in Stan/Nutpie (13/20 AccOK)")
+)
+
+p_scat <- ggplot(pm_ok, aes(x = w_clip, y = s_clip, color = reg_lbl, shape = reg_lbl)) +
+  geom_abline(slope = 1, intercept = 0, linetype = "dotted", color = blog_colors$text_light, linewidth = 0.55) +
+  geom_hline(yintercept = 0.10, linetype = "dashed", color = blog_colors$teal, linewidth = 0.55) +
+  geom_vline(xintercept = 0.10, linetype = "dashed", color = blog_colors$text_light, linewidth = 0.45) +
+  geom_point(size = 2.6, alpha = 0.88) +
+  scale_x_log10(
+    limits = c(1e-3, 30),
+    breaks = c(1e-3, 1e-2, 1e-1, 1, 10),
+    labels = c("0.001", "0.01", "0.10", "1", "10")
+  ) +
+  scale_y_log10(
+    limits = c(1e-3, 30),
+    breaks = c(1e-3, 1e-2, 1e-1, 1, 10),
+    labels = c("0.001", "0.01", "0.10", "1", "10")
+  ) +
+  scale_color_manual(values = c(blog_colors$blue, blog_colors$red), name = NULL) +
+  scale_shape_manual(values = c(16, 17), name = NULL) +
+  annotate("text", x = 8.0, y = 0.068, label = "|z| <= 0.10 threshold", size = 2.85, color = blog_colors$teal, fontface = "bold") +
+  labs(
+    title = "Per-Model Point Error: Baseline WeftVI vs SR-WeftVI",
+    subtitle = "Below diagonal = SR-WeftVI reduces posterior mean RMSE |z|",
+    x = "Baseline WeftVI RMSE |z| (log10)",
+    y = "SR-WeftVI RMSE |z| (log10)"
+  ) +
+  theme_blog(base_size = 10.2)
+
+(p_abl | p_scat) & theme(legend.position = "bottom")
+```
+
+```{r}
+#| label: tbl-sr-weftvi-ablation
+#| tbl-cap: 'Four-stage singularity-resolution ablation (`sr-weftvi-ablation.csv`; `0 s` MCMC, `4` threads, `4,000` draws) and head-to-head comparison split by zero-divergence versus divergent regimes (`sr-weftvi-by-regime.csv`).'
+#| warning: false
+#| message: false
+
+reg_df <- read.csv("sr-weftvi-by-regime.csv", stringsAsFactors = FALSE)
+reg_sub <- subset(
+  reg_df,
+  suite %in% c("posteriordb_58", "discourse_converged_59") &
+    regime %in% c("zero_div_both", "divergent") &
+    variant %in% c("Stan ADVI", "WeftVI", "SR-WeftVI", "Stan NUTS", "Nutpie", "WeftMC", "WeftMC 80x50")
+)
+
+agg_reg <- aggregate(
+  cbind(n_models, pass_acc, sum_total_sec) ~ regime + variant,
+  data = reg_sub,
+  FUN = sum
+)
+z_df <- subset(agg_reg, regime == "zero_div_both")
+d_df <- subset(agg_reg, regime == "divergent")
+m_reg <- merge(z_df, d_df, by = "variant", suffixes = c("_clean", "_div"))
+
+all_comp <- read.csv("sr-weftvi-comparison.csv", stringsAsFactors = FALSE)
+ref_comp <- subset(all_comp, suite %in% c("posteriordb_58", "discourse_converged_59"))
+tot_comp <- aggregate(cbind(n_models, pass_acc, sum_total_sec) ~ variant, data = ref_comp, FUN = sum)
+m_all <- merge(tot_comp, m_reg, by = "variant")
+
+v_ord <- c("Stan ADVI", "WeftVI", "SR-WeftVI", "Stan NUTS", "Nutpie", "WeftMC", "WeftMC 80x50")
+m_all <- m_all[match(v_ord, m_all$variant), ]
+
+disp_sr <- data.frame(
+  Method = m_all$variant,
+  Kind = ifelse(m_all$variant %in% c("Stan ADVI", "WeftVI", "SR-WeftVI"), "Pure VI (0 s MCMC)", ifelse(m_all$variant == "WeftMC 80x50", "MCMC (10t, 80x50)", "MCMC (4t, 4x1000)")),
+  `All Ref AccOK (117)` = sprintf("%d/%d (%.1f%%)", m_all$pass_acc, m_all$n_models, 100 * m_all$pass_acc / m_all$n_models),
+  `Zero-Div AccOK (96)` = sprintf("%d/%d", m_all$pass_acc_clean, m_all$n_models_clean),
+  `Divergent AccOK (20)` = sprintf("%d/%d", m_all$pass_acc_div, m_all$n_models_div),
+  `Total Wall (117)` = sprintf("%.1f s", m_all$sum_total_sec),
+  `Clean / Div Wall` = sprintf("%.1f s / %.1f s", m_all$sum_total_sec_clean, m_all$sum_total_sec_div),
+  check.names = FALSE
+)
+
+kable(disp_sr, row.names = FALSE, align = c("l", "l", "r", "r", "r", "r", "r"))
+```
+
+@fig-sr-weftvi-corpus and @tbl-sr-weftvi-ablation show where each stage earns its keep across the 117 reference-validated models (plus one converged-reference Discourse PGLMM, `d_27271`, where `Nutpie` timed out so it falls outside the 96 + 20 clean/divergent partition and where `SR-WeftVI` and `Stan NUTS` both pass `AccOK`):
+
+* **PosteriorDB ($n = 58$).** Strict accuracy (`RMSE |z| <= 0.10` and `SD MAE <= 5%`) climbs monotonically across the four zero-MCMC stages: `21/58` (`36.2%`) for the single-chart baseline proposal, `34/58` (`58.6%`) after PSIS-SIR resampling, `48/58` (`82.8%`) after cone-safe localization, blow-up/Woodbury/SAS warps, and the QMC atlas, and **`55/58` (`94.8%`)** for `SR-WeftVI` in `9.16 s` total (`0.054 s` median, `Med |z| = 0.0115`, `Med SE = 0.71%`). `SR-WeftVI` passes all `51/51` zero-divergence models in `5.6 s` and `4/7` divergent models—including centered `eight_schools` (`transport = projective_blowup+normal_crossing`, $\hat{k} = 0.399$, `RMSE |z| = 0.058`, `SD MAE = 1.91%`, `0.12 s`) without rewriting the Stan code—while running 25.1x faster than `Stan NUTS` (`229.6 s`), 10.7x faster than `Nutpie` (`98.4 s`), and 3.9x faster than `WeftMC 80x50` (`35.4 s`).
+* **Stan Discourse ($n = 59$ converged-reference, $n = 111$ all runnable).** On the 59 converged-reference Discourse models, `SR-WeftVI` completes `59/59` and raises strict accuracy from `6/59` (`Stan ADVI`) and `20/59` (baseline `WeftVI`) to **`46/59` (`78.0%`)** in `37.3 s` (`0.093 s` median, `Med |z| = 0.0142`, `Med SE = 1.25%`). On the 13 divergent Discourse models, `SR-WeftVI` passes **`9/13` in `9.5 s`**, tying 4-chain `Nutpie` (`9/13` in `26.4 s`) while `Stan ADVI` and baseline `WeftVI` score `0/13`. Across all 111 runnable Discourse models, `SR-WeftVI` finishes `110/111` (`0` runtime errors, `1` timeout at $d = 1{,}012$).
+* **Where pure VI still yields to MCMC (`16/117` misses).** The remaining 3 PosteriorDB misses and 13 Discourse misses fall into four recognizable regimes: non-Gaussian GP latent fields (`mcycle_gp`, `gp_pois_regr` at $d = 66\text{–}203$), stiff saturating ODE kinetics (`one_comp_mm_elim_abs`, `sir`), high-dimensional multi-level random-effect funnels (`radon`, `d_25017`, `d_15918`), and infinite-variance Cauchy priors (`d_9066`). On those models, `fit_sr_vi`'s returned `psis["k_hat"]` remains above $0.7$, signaling directly that either `fit_vi(..., refine="auto")`, `reparameterize_stan()`, or full MCMC (`sample_ensemble` / `sample_stan` in [Post 14](../post-14-weftmc/weftmc-rewrite.qmd)) is warranted.
 
 ---
 
@@ -908,43 +1081,43 @@ kable(disp_rb, row.names = FALSE, align = c("l", "r", "l", "r", "r", "r", "r", "
 
 ## 5. Practical Workflow and Scope Boundaries
 
-On the command line, the three modules compose into a short pre-flight and sampling sequence:
+On the command line, `--out` is optional across `vi`, `sample`, and `reparam`, so inspecting diagnostics, fitting `SR-WeftVI` (`--refine never`), rewriting Stan source, or running `WeftMC 80x50` takes one command per stage:
 
 ```bash
-# 1. Fit the Stein-IV chart (refine=False) and print structural diagnostics (~20-500 ms)
+# 1. Pure SR-WeftVI (0 s MCMC): prints PSIS k_hat and posterior summary table directly
+weftmc vi model.stan --data data.json --draws 4000 --refine never --threads 4
+
+# 2. Structural diagnostics (~20-500 ms) and guided Stan 2.36+ source reparameterization
 weftmc vi model.stan --data data.json --insights
+weftmc reparam model.stan --data data.json --guided --out model_reparam.stan
 
-# 2. Rewrite parameters + transformed parameters with advisor-calibrated weights
-weftmc reparam model.stan --data data.json --guided -o model_reparam.stan
-
-# 3. Draw calibrated VI samples (PSIS-SIR if k_hat <= 0.5; 4-chain C++17 NUTS if k_hat > 0.5)
-weftmc vi model_reparam.stan --data data.json --out vi_draws.json
-
-# 4. Or run full independent-chain MCMC on the rewritten Stan model
-weftmc sample model_reparam.stan --data data.json --chains 4 --draws 1000
+# 3. WeftMC 80x50 (20-step pooled warmup, 16x5 nested R-hat) or 4-chain MCMC
+weftmc sample model.stan --data data.json --chains 80 --draws 50 --threads max
+weftmc sample model_reparam.stan --data data.json --chains 4 --draws 1000 --threads 4 --out draws.npz
 ```
 
-The equivalent Python workflow inspects the `PosteriorInsights` object directly before writing the new `.stan` file:
+In Python, `fit_sr_vi`, `fit_vi`, `diagnose`, `sample_ensemble`, and `sample_stan` accept a `.stan` file, a compiled BridgeStan `_model.so`, or an inline Stan program string directly, and `.to_dict()` reshapes draws into named NumPy arrays matching Stan's multi-dimensional declarations:
 
 ```python
-from weftmc import StanTarget, diagnose, fit_vi, reparameterize_stan, sample
+from weftmc import diagnose, fit_sr_vi, fit_vi, reparameterize_stan, sample_ensemble, sample_stan
 
-target = StanTarget("model.stan", data="data.json")
-insights = diagnose(target, seed=42)
+# 1. Pure variational inference (SR-WeftVI: 0 s MCMC, refine="never")
+vi = fit_sr_vi("model.stan", data="data.json", draws=4000, threads=4, seed=911)
+print(vi.format_posterior_table())
+vi_draws = vi.to_dict()          # {"mu": (4000,), "theta": (4000, J), ...}
+
+# 2. Structural advisor + optional Stan 2.36+ source rewrite
+insights = diagnose("model.stan", data="data.json", seed=911)
 print(insights.summary())
+rewritten = reparameterize_stan("model.stan", insights=insights, output_path="model_reparam.stan")
 
-rewritten = reparameterize_stan(
-    "model.stan",
-    insights=insights,
-    output_path="model_reparam.stan",
-)
-reparam_target = StanTarget("model_reparam.stan", data="data.json")
-
-vi_fit = fit_vi(reparam_target, seed=42)       # refine="auto" by default
-mcmc_fit = sample(reparam_target, starts=4)    # 4 independent chains
+# 3. Massively parallel 80x50 ensemble MCMC or 4x1000 independent-chain MCMC
+fit_80 = sample_ensemble("model.stan", data="data.json", chains=80, draws=50, threads="max", seed=911)
+print(fit_80.summary())          # reports ESS, split R-hat, and 16x5 nested R-hat
+fit_4 = sample_stan("model_reparam.stan", data="data.json", chains=4, draws=1000, threads=4, seed=911)
 ```
 
-Two boundaries still require manual modeling judgment. First, `reparameterize_stan` matches standard Stan declarations and sampling statements; when hierarchical priors are hidden inside custom C++/Stan `functions` blocks, ragged index slices, or multivariate Kronecker products (`phylo_mv` in [Post 14](../post-14-weftmc/weftmc-rewrite.qmd)), `diagnose()` will still surface the high $\rho_j$ ratios and centering weights $\hat{\lambda}_g$ from score geometry, while writing the custom `sum_to_zero_constrain()` or Cholesky partial-centering block remains manual ([Post 13](../post-13-s2z-fisher-geometry/s2z-fisher-geometry.qmd)). Second, when a stiff nonlinear ODE model hits hard solver step-limit walls across most of $\mathbb{R}^d$, short Stein-chart NUTS refinement (`fit_vi`) improves uncertainty substantially over static importance resampling while still carrying fewer effective draws than a full 4,000-draw MCMC run; checking `vi_fit.psis_k_hat` and split $\widehat{R}$ on the refined chains tells you immediately when to step up to `weftmc.sample`.
+Two boundaries still require manual modeling judgment. First, `reparameterize_stan` matches standard Stan declarations and sampling statements; when hierarchical priors are hidden inside custom C++/Stan `functions` blocks, ragged index slices, or multivariate Kronecker products (`phylo_mv` in [Post 14](../post-14-weftmc/weftmc-rewrite.qmd)), `diagnose()` will still surface the high $\rho_j$ ratios and centering weights $\hat{\lambda}_g$ from score geometry, while writing the custom `sum_to_zero_constrain()` or Cholesky partial-centering block remains manual ([Post 13](../post-13-s2z-fisher-geometry/s2z-fisher-geometry.qmd)). Second, on high-dimensional non-Gaussian GP latent fields, stiff saturating ODEs, or infinite-variance Cauchy priors where `fit_sr_vi` reports `vi.psis["k_hat"] > 0.7`, static importance weights cannot substitute for Markov transitions; checking `vi.psis["k_hat"]` tells you immediately when to enable `fit_vi(..., refine="auto")` or step up to `sample_ensemble` / `sample_stan`.
 
 ::: {.callout-note}
 The variational algorithms, geometric diagnostics, automatic Stan reparameterization rules in [WeftMC](https://github.com/spinkney/WeftMC), and benchmark design are mine. Part of the C++17/Python implementation, benchmark scripts, and this post was developed with assistance from Antigravity.
