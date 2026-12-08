@@ -1,8 +1,9 @@
-model,param,k_hat,refined,extra_grads,unref_wall_s,auto_wall_s,ref_mean,ref_sd,unref_mean,unref_sd,unref_se_ratio,auto_mean,auto_sd,auto_se_ratio
-funnel (reparam),q,-1.657,False,0,0.005,0.003,0.0,3.0,0.0403,2.9566,0.986,0.0403,2.9566,0.986
-arK (reparam),sigma,0.192,False,0,0.034,0.034,0.1505,0.0078,0.1504,0.0077,0.981,0.1504,0.0077,0.981
-arma11 (reparam),phi,0.248,False,0,0.028,0.028,0.9565,0.0226,0.9573,0.0231,1.022,0.9573,0.0231,1.022
-banana_2d,z2,0.637,True,45046,0.003,0.027,0.0,1.629,-0.8828,0.4189,0.257,-0.1562,1.2278,0.754
-eight_schools (reparam),tau,0.608,True,35844,0.008,0.034,3.6857,3.2814,3.3612,2.9473,0.898,3.4364,2.9665,0.904
-sir_pred (reparam),R_0,0.935,True,21642,0.181,0.426,4.4668,1.7404,4.3402,1.5654,0.899,4.4814,1.8286,1.051
-one_comp_mm_elim_abs,K_m,0.604,True,23101,0.589,3.524,2.3977,4.8359,1.5966,2.4782,0.512,2.1139,3.8026,0.786
+model,param,k_hat,refined,diagonal_frame,extra_grads,unref_wall_s,auto_wall_s,ref_mean,ref_sd,unref_mean,unref_sd,unref_se_ratio,auto_mean,auto_sd,auto_se_ratio
+funnel (reparam),q,-1.575,False,False,0,0.005,0.003,0.0,3.0,-0.0023,2.9872,0.996,-0.0023,2.9872,0.996
+arK (reparam),sigma,-0.143,False,False,0,0.039,0.047,0.1505,0.0078,0.1503,0.0079,1.006,0.1503,0.0079,1.006
+arma11 (reparam),phi,0.644,True,False,20157,0.024,0.064,0.9572,0.023,0.9565,0.0232,1.01,0.9567,0.0224,0.978
+banana_2d,z2,0.823,True,False,47503,0.006,0.033,0.0,1.629,-0.8035,0.4533,0.278,-0.0946,1.3322,0.818
+eight_schools (reparam),tau,0.803,True,False,31477,0.009,0.033,3.6857,3.2814,3.616,3.125,0.952,3.5293,3.1613,0.963
+sir_pred (reparam),R_0,0.803,True,False,21325,0.122,0.359,4.4668,1.7404,4.2082,1.0367,0.596,4.495,2.1233,1.22
+one_comp_mm_elim_abs,K_m,0.514,True,False,23306,0.507,3.649,2.7693,6.6644,1.5781,1.9094,0.287,2.1866,4.208,0.631
+collatz (unguided),tau_mu,1.883,True,True,95593,0.364,4.047,0.0062,0.0055,0.0439,0.0078,1.409,0.0064,0.0056,1.012
