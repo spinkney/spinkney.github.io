@@ -38,7 +38,7 @@ Fitting Gaussian variational approximations through this identity goes back to O
 
 On top of those ingredients, WeftMC makes specific algorithmic choices for black-box Stan models. In the Gaussian pass (`Stein-IV`), each probe $u_k$ splits into an instrument $z_k$ and independent noise $\varepsilon_k$ so selecting a low-rank residual subspace $Q_k$ from $K \ll d$ probes does not bias residual diagonal precisions downward on the orthogonal complement. Forty-eight mirrored gradient evaluations then test log-curvature asymmetry across the mean to detect hierarchical scale parents at any dimension $d$, fitting triangular or Woodbury transports only when held-out reverse KL improves. On large-$N$ mini-batch streams, WeftMC turns single-trajectory WAIVES into a short-horizon multi-chain panel IV across 8 to 16 dispersed SGD chains (avoiding the $\Sigma_{\mathrm{SG}} \ne P_w$ stationary-covariance bias of @mandt2017sgd) and pairs replayable batches with two-fold cross-fitted `SVRG-Stein` [@johnson2013svrg].
 
-From that fitted $O(d \cdot r)$ operator, `weftmc.fit_vi` (`refine="auto"`) gates short 4-chain C++17 NUTS trajectories on PSIS $\hat{k} > 0.5$, while strictly MCMC-free `SR-WeftVI` (`weftmc.fit_sr_vi`, `refine="never"`) combines L-BFGS funnel-neck arrest, blow-up versus Woodbury chart selection, Sinh-Arcsinh warps, a Sobol QMC chart atlas, and forward-density latent adaptive importance sampling to pass `101/117` (`86.3%`) reference benchmarks in `46.4 s` with zero MCMC transitions. Finally, `weftmc.diagnose` reads closed-form variance-inflation ratios $\rho_j$, empirical centering weights $\hat{\lambda}_g$, and nonlinear link lever arms off $B_0$ in $O(d \cdot r)$ operations, and `weftmc.reparameterize_stan` rewrites Stan 2.36+ `parameters` blocks with exact `jacobian +=` reconstructions in `transformed parameters` while leaving `model` untouched. Sections 2, 3, and 4 go through each part in turn.
+From that fitted $O(d \cdot r)$ operator, `weftmc.fit_vi` (`refine="auto"`) gates short 4-chain C++17 NUTS trajectories on PSIS $\hat{k} > 0.5$ (falling back to a diagonal frame with transient metric adaptation when $d \ge 12$ and the underlying Gaussian chart fails its held-out log-ratio dispersion audit), while strictly MCMC-free `SR-WeftVI` (`weftmc.fit_sr_vi`, `refine="never"`) combines L-BFGS funnel-neck arrest, blow-up versus Woodbury chart selection, Sinh-Arcsinh warps, a Sobol QMC chart atlas, and forward-density latent adaptive importance sampling to pass `101/117` (`86.3%`) reference benchmarks in `46.4 s` with zero MCMC transitions (heading posterior tables with $\hat{k}$, proposal-pool ESS, and distinct-draw counts and raising `WeftDiagnosticWarning` whenever $\hat{k} > 0.7$). Finally, `weftmc.diagnose` reads closed-form variance-inflation ratios $\rho_j$, Stan-source-calibrated and per-element centering weights $\hat{\lambda}_g$, and nonlinear link lever arms off $B_0$ in $O(d \cdot r)$ operations, and `weftmc.reparameterize_stan` rewrites Stan 2.36+ `parameters` blocks with exact `jacobian +=` reconstructions in `transformed parameters` while leaving `model` untouched. Sections 2, 3, and 4 go through each part in turn.
 
 ## 2. Inside `weftmc.fit_vi` and `fit_sr_vi`: Stein-IV Precision, Funnel Transports, Mini-Batch IV, and Singularity-Resolved Pure VI
 
@@ -237,13 +237,13 @@ Sharing $\mathcal{B}_k$ across $+\delta_k$ and $-\delta_k$ cancels both $\bar{g}
 
 Any variational family that stops at an affine or triangular chart (Pathfinder [@zhang2022], ADVI [@kucukelbir2017], or unrefined `fit_vi` with `refine=False`) understates uncertainty once posterior tails are heavier or more curved than the chart. Drawing $M$ points $z_m$ from the defensive mixture $0.93\,\mathcal{N}(0, I_d) + 0.07\,t_6(0, 1.25^2 I_d)$ yields finite-variance importance weights $w_m = \pi(T(z_m))|\det J_T(z_m)| / g(z_m)$ only when PSIS $\hat{k} < 0.5$ [@vehtari2024]; for $\hat{k} \ge 0.5$, $\mathbb{E}[w^2] = \infty$, a handful of draws dominate the weights, and resampled standard errors collapse.
 
-With `refine="auto"` (the default in `weftmc.fit_vi`), $\hat{k} \le 0.5$ returns Pareto-smoothed importance-resampled draws right away with zero extra target calls. When $\hat{k} > 0.5$, `fit_vi` launches four short parallel C++17 NUTS chains initialized at top-weight PSIS draws pulled back to whitened Stein-IV coordinates $u = B_0^{-1}(x - m)$. Because $B_0$ has already whitened local precision ($B_0^\top P B_0 \approx I_d$), unit-metric NUTS with dual-averaged step sizes (`max_treedepth = 7`, default 64 warmup + 128 sampling transitions per chain) follows curved ridges and skewed boundaries without spending hundreds of warmup steps learning a mass matrix.
+With `refine="auto"` (the default in `weftmc.fit_vi`), $\hat{k} \le 0.5$ returns Pareto-smoothed importance-resampled draws right away with zero extra target calls. When $\hat{k} > 0.5$, `fit_vi` launches four short parallel C++17 NUTS chains initialized at top-weight PSIS draws pulled back to whitened Stein-IV coordinates $u = B_0^{-1}(x - m)$. Because `refinement_plan` strips any nonlinear transport back to the Gaussian chart $(m, B_0)$, `fit_vi` first checks that Gaussian chart's held-out log-ratio standard deviation (`gaussian_holdout`, preserved across multi-basin atlas swaps). When $B_0$ passes the audit, unit-metric NUTS with dual-averaged step sizes (`max_treedepth = 7`, default 64 warmup + 128 sampling transitions per chain) follows curved ridges and skewed boundaries directly. When $d \ge 12$ and the Gaussian chart's held-out log-ratio SD exceeds $\max(1.45, 0.071\sqrt{d})$, freezing stale off-diagonal directions would pinch trajectories away from the pilot scale ([Post 14](../post-14-weftmc/weftmc-rewrite.qmd)), so `refinement_plan` switches to a diagonal frame (`diagonal_frame = True`, preconditioned by `B_0.marginal_scales()`) with transient diagonal metric adaptation and records `RefinementHealth` (`reflected_steps`, `min E-BFMI`, `depth_cap`, and `flagged_chains`) in `diagnostics["ensemble_refinement"]`.
 
 ```{r}
 #| label: fig-psis-se-recovery
-#| fig-cap: "Effect of PSIS-gated C++17 Stein-chart NUTS refinement (refine = 'auto') across seven posteriors ordered by unrefined PSIS k_hat. Left: ratio of estimated posterior standard deviation to long-run reference NUTS standard deviation (ideal = 1.0). Below k_hat = 0.5, refine = 'auto' performs zero extra evaluations; above k_hat = 0.5, short C++17 trajectories in the Stein-IV chart correct severe importance-sampling standard-error compression. Right: total wall-clock runtime (seconds, log10 scale)."
+#| fig-cap: "Effect of PSIS-gated C++17 Stein-chart and diagonal-frame NUTS refinement (refine = 'auto') across eight posteriors ordered by unrefined PSIS k_hat. Left: ratio of estimated posterior standard deviation to long-run reference NUTS standard deviation (ideal = 1.0). Below k_hat = 0.5, refine = 'auto' performs zero extra evaluations; above k_hat = 0.5, short C++17 trajectories correct importance-sampling bias and standard-error miscalibration (switching to diagonal_frame = True on d = 28 unguided Collatz). Right: total wall-clock runtime (seconds, log10 scale)."
 #| fig-width: 10.5
-#| fig-height: 4.8
+#| fig-height: 5.0
 
 vr <- read.csv("vi-se-recovery.csv", stringsAsFactors = FALSE)
 vr <- vr[order(vr$k_hat), ]
@@ -264,7 +264,7 @@ vr_seg <- subset(vr, k_hat > 0.5)
 
 p_se <- ggplot() +
   geom_vline(xintercept = 1.0, linetype = "dashed", color = blog_colors$text_light, linewidth = 0.5) +
-  geom_hline(yintercept = 3.5, linetype = "dotted", color = blog_colors$text_light, linewidth = 0.45) +
+  geom_hline(yintercept = 2.5, linetype = "dotted", color = blog_colors$text_light, linewidth = 0.45) +
   geom_segment(
     data = vr_seg,
     aes(x = unref_se_ratio, xend = auto_se_ratio, y = label, yend = label),
@@ -292,9 +292,9 @@ p_se <- ggplot() +
     ),
     name = NULL
   ) +
-  scale_x_continuous(limits = c(0.18, 1.15), breaks = c(0.25, 0.50, 0.75, 1.00)) +
-  annotate("text", x = 0.20, y = 2.65, label = "k_hat <= 0.5: 0 extra grads", hjust = 0, size = 3.0, color = blog_colors$text_light) +
-  annotate("text", x = 0.20, y = 5.05, label = "k_hat > 0.5: C++17 NUTS refine", hjust = 0, size = 3.0, color = blog_colors$teal, fontface = "bold") +
+  scale_x_continuous(limits = c(0.18, 1.48), breaks = c(0.25, 0.50, 0.75, 1.00, 1.25)) +
+  annotate("text", x = 0.20, y = 1.60, label = "k_hat <= 0.5: 0 extra grads", hjust = 0, size = 3.0, color = blog_colors$text_light) +
+  annotate("text", x = 0.20, y = 4.10, label = "k_hat > 0.5: C++17 NUTS refine", hjust = 0, size = 3.0, color = blog_colors$teal, fontface = "bold") +
   labs(
     title = "Standard-Error Calibration",
     subtitle = "VI SD / Reference NUTS SD",
@@ -312,7 +312,7 @@ vr_long_wall$mode <- factor(
 )
 
 p_wall <- ggplot() +
-  geom_hline(yintercept = 3.5, linetype = "dotted", color = blog_colors$text_light, linewidth = 0.45) +
+  geom_hline(yintercept = 2.5, linetype = "dotted", color = blog_colors$text_light, linewidth = 0.45) +
   geom_segment(
     data = vr_seg,
     aes(x = unref_wall_s, xend = auto_wall_s, y = label, yend = label),
@@ -364,25 +364,26 @@ p_wall <- ggplot() +
 
 ```{r}
 #| label: tbl-vi-se-recovery
-#| tbl-cap: "PSIS-gated C++17 Stein-chart NUTS refinement across models below and above k_hat = 0.5."
+#| tbl-cap: "PSIS-gated C++17 Stein-chart and diagonal-frame NUTS refinement across models below and above k_hat = 0.5."
 
 disp_vr <- data.frame(
   Model = vr$model,
   Param = vr$param,
   `PSIS k_hat` = sprintf("%+.3f", vr$k_hat),
+  Frame = ifelse(!as.logical(vr$refined), "—", ifelse(as.logical(vr$diagonal_frame), "diag", "stein")),
   `Extra Grads` = format(vr$extra_grads, big.mark = ","),
-  `Ref Mean (SD)` = sprintf("%.3f (%.3f)", vr$ref_mean, vr$ref_sd),
-  `Unref Mean (SD)` = sprintf("%.3f (%.3f)", vr$unref_mean, vr$unref_sd),
-  `Auto Mean (SD)` = sprintf("%.3f (%.3f)", vr$auto_mean, vr$auto_sd),
+  `Ref Mean (SD)` = sprintf("%.4f (%.4f)", vr$ref_mean, vr$ref_sd),
+  `Unref Mean (SD)` = sprintf("%.4f (%.4f)", vr$unref_mean, vr$unref_sd),
+  `Auto Mean (SD)` = sprintf("%.4f (%.4f)", vr$auto_mean, vr$auto_sd),
   `SD Ratio (Unref -> Auto)` = sprintf("%.2f -> %.2f", vr$unref_se_ratio, vr$auto_se_ratio),
   `Wall s (Unref -> Auto)` = sprintf("%.3f -> %.3f", vr$unref_wall_s, vr$auto_wall_s),
   check.names = FALSE
 )
 
-kable(disp_vr, row.names = FALSE, align = c("l", "l", "r", "r", "r", "r", "r", "r", "r"))
+kable(disp_vr, row.names = FALSE, align = c("l", "l", "r", "c", "r", "r", "r", "r", "r", "r"))
 ```
 
-@fig-psis-se-recovery and @tbl-vi-se-recovery show both sides of the trajectory-refinement gate. On `funnel (reparam)` ($\hat{k} = -1.657$), `arK (reparam)` ($\hat{k} = +0.192$), and `arma11 (reparam)` ($\hat{k} = +0.248$), `refine="auto"` executes zero extra gradients and matches reference NUTS standard deviations to within $2\%$ in $3$–$34\text{ ms}$. Above $\hat{k} = 0.5$, static importance resampling from an affine chart understates uncertainty: on Rosenbrock's `banana_2d` ($\hat{k} = +0.637$), single-chart `refine=False` puts $\operatorname{SD}(z_2)$ at $25.7\%$ of truth ($-0.883 \pm 0.419$ vs. $0.000 \pm 1.629$), while `refine="auto"` lifts the ratio to $75.4\%$ ($-0.156 \pm 1.228$) in $27\text{ ms}$. On the stiff Michaelis–Menten ODE `one_comp_mm_elim_abs` ($\hat{k} = +0.604$), $\operatorname{SD}(K_m)$ rises from $51.2\%$ to $78.6\%$ of reference NUTS in $3.52\text{ s}$, and on `sir_pred (reparam)` ($\hat{k} = +0.935$), $\operatorname{SD}(R_0)$ moves from $89.9\%$ to $105.1\%$ in $0.43\text{ s}$.
+@fig-psis-se-recovery and @tbl-vi-se-recovery show both sides of the trajectory-refinement gate. On `funnel (reparam)` ($\hat{k} = -1.575$) and `arK (reparam)` ($\hat{k} = -0.143$), `refine="auto"` executes zero extra gradients and matches reference NUTS standard deviations to within $1\%$ in $3$–$47\text{ ms}$. Above $\hat{k} = 0.5$, static importance resampling from an affine chart distorts means and standard errors: on Rosenbrock's `banana_2d` ($\hat{k} = +0.823$), single-chart `refine=False` puts $\operatorname{SD}(z_2)$ at $27.8\%$ of truth ($-0.804 \pm 0.453$ vs. $0.000 \pm 1.629$), while `refine="auto"` lifts the ratio to $81.8\%$ ($-0.095 \pm 1.332$) in $33\text{ ms}$, and on `one_comp_mm_elim_abs` ($\hat{k} = +0.514$), $\operatorname{SD}(K_m)$ rises from $28.7\%$ to $63.1\%$ of reference NUTS in $3.65\text{ s}$. On the 28-dimensional unguided Collatz first-passage rewrite (`collatz (unguided)`, $\hat{k} = +1.883$), unrefined PSIS-SIR overestimates the drift scale $\tau_\mu$ sevenfold ($0.0439 \pm 0.0078$ vs. reference $0.0062 \pm 0.0055$), and because the affine chart fails its $d \ge 12$ log-ratio dispersion audit, `refine="auto"` switches to `Frame = diag` and recovers $\tau_\mu = 0.0064 \pm 0.0056$ ($\text{SD ratio} = 1.01$) in $4.05\text{ s}$.
 
 ### 2.5 Singularity-Resolved Pure VI (`SR-WeftVI` / `fit_sr_vi`, `0 s` MCMC)
 
@@ -398,7 +399,7 @@ $$
 
 fit the remaining skew and tail weight. Distinct basins within 8.5 nats of the top ELBO are kept as an atlas and evaluated with deterministic mixture importance sampling (DMIS) [@owen2000is] over scrambled Sobol QMC draws (or antithetic stratified draws once $d > 256$).
 
-If the chart or atlas hits PSIS $\hat{k} \le 0.35$ with $\widehat{\mathrm{ESS}}/M \ge 0.40$, `SR-WeftVI` returns on the spot without spending another evaluation. When it does not pass, `SR-WeftVI` runs two rounds of adaptive importance sampling (three on fast models with $d \le 48$) using forward log-density evaluations only (`score=False`, zero gradient calls). Multi-chart atlases shift draw quotas toward whichever modes carry the empirical posterior mass. Single-chart fits build a low-rank-plus-diagonal split-tail Sinh-Arcsinh proposal in latent space with separate left and right tail exponents, pool across rounds with DMIS balance weights, run PSIS smoothing, and pull the final sample via systematic importance resampling.
+If the chart or atlas hits PSIS $\hat{k} \le 0.35$ with $\widehat{\mathrm{ESS}}/M \ge 0.40$, `SR-WeftVI` returns on the spot without spending another evaluation. When it does not pass, `SR-WeftVI` runs two rounds of adaptive importance sampling (three on fast models with $d \le 48$) using forward log-density evaluations only (`score=False`, zero gradient calls). Multi-chart atlases shift draw quotas toward whichever modes carry the empirical posterior mass. Single-chart fits build a low-rank-plus-diagonal split-tail Sinh-Arcsinh proposal in latent space with separate left and right tail exponents, pool across rounds with DMIS balance weights, run PSIS smoothing, and pull the final sample via systematic importance resampling. To keep collapsed importance weights from passing as a usable posterior sample, `VariationalResult.reliability()` checks the final PSIS $\hat{k}$ against the $0.7$ threshold of @vehtari2024: `fit_sr_vi` raises `WeftDiagnosticWarning` whenever $\hat{k} > 0.7$, and `format_posterior_table()` heads every unrefined summary with $\hat{k}$, proposal-pool ESS, and distinct-draw count (printing an explicit warning banner above the table when $\hat{k} > 0.7$, such as `k_hat=1.25, ESS=11.1 of 6048 proposals (0.2%), 346 distinct among 4000 draws` on the unguided Collatz funnel).
 
 ```{r}
 #| label: fig-sr-weftvi-corpus
@@ -536,7 +537,7 @@ disp_sr <- data.frame(
 kable(disp_sr, row.names = FALSE, align = c("l", "l", "r", "r", "r", "r", "r"))
 ```
 
-In @fig-sr-weftvi-corpus and @tbl-sr-weftvi-ablation, strict accuracy (`RMSE |z| <= 0.10` and `SD MAE <= 5%`) on PosteriorDB ($n = 58$) climbs across the four zero-MCMC stages from `21/58` (`36.2%`) for the single-chart baseline proposal to `34/58` (`58.6%`) after PSIS-SIR resampling, `48/58` (`82.8%`) after cone-safe localization, blow-up/Woodbury/SAS warps, and the QMC atlas, and `55/58` (`94.8%`) after triggered forward-density latent AIS in `9.16 s` total (`0.054 s` median, `Med |z| = 0.0115`, `Med SE = 0.71%`). That includes all `51/51` zero-divergence models in `5.6 s` and `4/7` divergent models, among them centered `eight_schools` (`RMSE |z| = 0.058`, `SD MAE = 1.91%`, `0.12 s`) without rewriting the Stan code, running 25.1x faster than `Stan NUTS` (`229.6 s`), 10.7x faster than `Nutpie` (`98.4 s`), and 3.9x faster than `WeftMC 80x50` (`35.4 s`). On the 59 converged-reference Stan Discourse models (including `d_27271`, where `Nutpie` timed out so it sits outside the 96 + 20 clean/divergent split and where `SR-WeftVI` and `Stan NUTS` both pass `AccOK`), `SR-WeftVI` completes `59/59` and lifts accuracy from `6/59` (`Stan ADVI`) and `20/59` (baseline `WeftVI`) to `46/59` (`78.0%`) in `37.3 s` (`0.093 s` median, `Med |z| = 0.0142`, `Med SE = 1.25%`), passing `9/13` divergent models in `9.5 s` (tying 4-chain `Nutpie`'s `9/13` in `26.4 s` while `Stan ADVI` and baseline `WeftVI` score `0/13`) and finishing `110/111` across all runnable Discourse models (`0` errors, `1` timeout at $d = 1{,}012$).
+In @fig-sr-weftvi-corpus and @tbl-sr-weftvi-ablation, strict accuracy (`RMSE |z| <= 0.10` and `SD MAE <= 5%`) on PosteriorDB ($n = 58$) climbs across the four zero-MCMC stages from `21/58` (`36.2%`) for the single-chart baseline proposal to `34/58` (`58.6%`) after PSIS-SIR resampling, `48/58` (`82.8%`) after cone-safe localization, blow-up/Woodbury/SAS warps, and the QMC atlas, and `55/58` (`94.8%`) after triggered forward-density latent AIS in `9.16 s` total (`0.054 s` median, `Med |z| = 0.0115`, `Med SE = 0.71%`). That includes all `51/51` zero-divergence models in `5.6 s` and `4/7` divergent models, among them centered `eight_schools` (`RMSE |z| = 0.058`, `SD MAE = 1.91%`, `0.12 s`) without rewriting the Stan code, running 25.1x faster than `Stan NUTS` (`229.6 s`), 10.7x faster than `Nutpie` (`98.4 s`), and 3.2x faster than `WeftMC 80x50` (`29.1 s`). On the 59 converged-reference Stan Discourse models (including `d_27271`, where `Nutpie` errored so it sits outside the 96 + 20 clean/divergent split and where `SR-WeftVI`, `Stan NUTS`, 4-chain `WeftMC`, and `WeftMC 80x50` all pass `AccOK`), `SR-WeftVI` completes `59/59` and lifts accuracy from `6/59` (`Stan ADVI`) and `20/59` (baseline `WeftVI`) to `46/59` (`78.0%`) in `37.3 s` (`0.093 s` median, `Med |z| = 0.0142`, `Med SE = 1.25%`), passing `9/13` divergent models in `9.5 s` (tying 4-chain `Nutpie`'s `9/13` in `26.4 s` while `Stan ADVI` and baseline `WeftVI` score `0/13`) and finishing `110/111` across all runnable Discourse models (`0` errors, `1` timeout at $d = 1{,}012$).
 
 Where does pure VI still break? Sixteen out of 117 reference benchmarks (3 of 58 in PosteriorDB, 13 of 59 on Stan Discourse). Five are non-Gaussian GP, spatial, or network latent fields (`gp_pois_regr`, `mcycle_gp`, `d_27908`, `d_10909`, `d_21004`, spanning $d = 13$ to $753$). Four are high-dimensional random-effects funnels or simplexes (`d_12032`, `d_15918`, `d_25017`, `d_24607`, from $d = 115$ up to $1{,}000$), and four are small multimodal mixtures or change-point models (`d_5334`, `d_8999`, `d_17799`, `d_17800`). The last three are two Cauchy-prior models with heavy weight tails (`d_31066` at $\hat{k} = 1.15$, plus the multivariate ODE `d_9066`) and one saturating elimination ODE (`one_comp_mm_elim_abs`). Running automatic Stan source reparameterization before refitting (`SR-WeftVI reparam`) does not rescue any of the sixteen (`55/58` and `44/59`, with the same `101/117` union), because their curvature lives in non-Gaussian latent fields, nonlinear ODE likelihood ridges, or multimodal surfaces rather than prior parameterizations; for those sixteen, you still need MCMC (`fit_vi(..., refine="auto")`, `sample_ensemble`, or `sample_stan` in [Post 14](../post-14-weftmc/weftmc-rewrite.qmd)).
 
@@ -577,21 +578,21 @@ $$
 Running `weftmc.diagnose` on a $J = 10$-group, $N = 160$ non-centered varying-intercept model (`y ~ normal(alpha + tau * z[g], sigma)` with `exponential(1)` priors on `tau` and `sigma`) produces the following output in $25\text{ ms}$:
 
 ```output
-PosteriorInsights (d=13, rank=13, transport=affine, PSIS k_hat=1.247, ESS=2.0%)
+PosteriorInsights (d=13, rank=13, transport=affine, PSIS k_hat=0.624, ESS=0.7%)
 
 Parameter Blocks:
   Block                 Size   Max rho   Med rho  Score res Shape           
-  alpha                    1      5.68      5.68     7.8352 skewed_or_funnel
-  tau                      1      2.59      2.59     2.8551 skewed_or_funnel
-  sigma                    1      1.01      1.01     0.2317 mild_nongaussian
-  z                       10      2.55      2.10     0.7331 skewed_or_funnel
+  alpha                    1      5.16      5.16     0.2762 mild_nongaussian
+  tau                      1      2.96      2.96     0.2870 mild_nongaussian
+  sigma                    1      1.01      1.01     0.1337 mild_nongaussian
+  z                       10      2.47      1.90     0.1751 mild_nongaussian
 
 Sum-to-Zero (s2z) Collinearity Ridges:
-  - alpha (rho=5.68) <-> z[10] (corr=-0.984, coherence=1.00, mult=14.61):
-    Apply sum_to_zero_vector (s2z) constraint to z to break translation ridge with alpha (rho=5.7)
+  - alpha (rho=5.16) <-> z[10] (corr=-0.967, coherence=1.00, mult=13.66):
+    Apply sum_to_zero_vector (s2z) constraint to z to break translation ridge with alpha (rho=5.2)
 
 Partial-Centering Weights:
-  - z[10]: lambda=0.986 -> centered_or_s2z_recommended (Use centered parameterization + sum_to_zero_vector (s2z))
+  - z[10]: lambda=0.987 (prior sd 1 from the Stan program, cond sd 0.114) -> centered_or_s2z_recommended (Use centered parameterization + sum_to_zero_vector (s2z))
 
 Reparameterization Tricks:
   - tau (uncentered_exponential_icdf [auto]): Decouple exponential prior on tau (rate=1) via
@@ -710,17 +711,29 @@ p_cal <- ggplot(ad, aes(x = n_per_group)) +
   )
 ```
 
-### 3.4 Empirical Partial-Centering Weights $\hat{\lambda}_g$
+### 3.4 Stan-Source Prior Scales, Likelihood Precisions, and Heterogeneous Partial-Centering Weights $\hat{\lambda}_g$
 
-In the partial-centering framework of Papaspiliopoulos, Roberts, and Sköld [@papaspiliopoulos2007] and [Post 13](../post-13-s2z-fisher-geometry/s2z-fisher-geometry.qmd), a hierarchical vector $\theta_j = \mu + \tau z_j$ with prior $z_j \sim \mathcal{N}(0, 1)$ and group likelihood precision $\kappa_j = n_j / \sigma^2$ has optimal centering weight $\lambda_j^\star = \tau^2 \kappa_j / (1 + \tau^2 \kappa_j) \in (0, 1)$. Computing $\lambda_j^\star$ analytically would require knowing how each group enters the likelihood.
+In the partial-centering framework of Papaspiliopoulos, Roberts, and Sköld [@papaspiliopoulos2007] and [Post 13](../post-13-s2z-fisher-geometry/s2z-fisher-geometry.qmd), a hierarchical effect $x_i \sim \mathcal{N}(\mu, \tau^2)$ observed with group likelihood precision $w_i = n_i / \sigma^2$ has pooling weight $\lambda_i^\star = \tau^2 w_i / (1 + \tau^2 w_i) \in (0, 1)$. Computing $\lambda_i^\star$ and $w_i$ from the Stein-IV conditional scales $\sigma_{\mathrm{cond}, i} = \|B_0^{-1} e_i\|_2^{-1}$ requires knowing the prior scale $\sigma_{\mathrm{prior}, i}$ of the block as declared: assuming $\sigma_{\mathrm{prior}, i} = 1$ works on a standardized block `z ~ std_normal()` while misclassifying any centered declaration `x ~ normal(mu, tau)` whose scale $\tau \ll 1$ makes $\sigma_{\mathrm{cond}, i} \ll 1$ even when the data are weak.
 
-Instead, `diagnose` reads $\lambda_g$ straight off the conditional scales $\sigma_{\mathrm{cond}, i} = \|B_0^{-1} e_i\|_2^{-1}$ of a non-centered standard-normal block $z_g$: holding $(\mu, \tau, \sigma)$ fixed, the conditional posterior precision of $z_i$ is $1 + \tau^2 \kappa_i = \sigma_{\mathrm{cond}, i}^{-2}$, so $1 - \sigma_{\mathrm{cond}, i}^2 / \sigma_{\mathrm{prior}, i}^2 = \tau^2 \kappa_i / (1 + \tau^2 \kappa_i) = \lambda_i^\star$ identically. Taking the block median gives
+Unless `prior_scales` is passed explicitly, `diagnose` resolves $\sigma_{\mathrm{prior}, i}$ directly from the block's sampling statement in the Stan program (preserving `stan_source` across `VariationalResult.load_npz` and `diagnose(vi, groups=...)` re-diagnoses): `std_normal()` gives $1$, a numeric literal `normal(mu, 2.5)` gives $2.5$, and a scalar scale parameter `x ~ normal(mu, tau)` gives $\sigma_{\mathrm{prior}} = \bigl(\mathbb{E}_q[\tau^{-2}]\bigr)^{-1/2}$ under the variational marginal of $\tau$, the exact prior contribution to conditional precision at a Gaussian reverse-KL optimum. Subtracting prior precision from conditional precision recovers each element's likelihood precision $w_i = \max(0,\, \sigma_{\mathrm{cond}, i}^{-2} - \sigma_{\mathrm{prior}, i}^{-2})$ in the block's own units and the block median weight
 
 $$
 \hat{\lambda}_g = \operatorname{clip}\!\left(1 - \operatorname{med}_{i \in g}\!\left(\frac{\sigma_{\mathrm{cond}, i}^2}{\sigma_{\mathrm{prior}, i}^2}\right),\, 0,\, 1\right),
 $$
 
-classifying $\hat{\lambda}_g < 0.25$ as `non_centered_optimal`, $0.25 \le \hat{\lambda}_g \le 0.75$ as `partial_centering_recommended`, and $\hat{\lambda}_g > 0.75$ as `centered_or_s2z_recommended`. The right panel of @fig-advisor-diagnostics compares $\hat{\lambda}_g$ from `diagnose()` against exact Fisher weights across $n_j \in \{1, 2, 4, 8, 16, 32, 64, 128\}$ ($\tau = 0.5$, $\sigma = 1$): the largest discrepancy across all eight sample sizes is $0.0065$.
+classifying $\hat{\lambda}_g < 0.20$ as `non_centered_optimal`, $0.20 \le \hat{\lambda}_g \le 0.80$ as `partial_centering_recommended`, and $\hat{\lambda}_g > 0.80$ as `centered_or_s2z_recommended`, and marking entries `reliable = False` (with a `Low confidence` notice) whenever PSIS $\hat{k} > 0.7$. The right panel of @fig-advisor-diagnostics compares $\hat{\lambda}_g$ from `diagnose()` against exact Fisher weights across $n_j \in \{1, 2, 4, 8, 16, 32, 64, 128\}$ ($\tau = 1$, $\sigma = 2$): the largest discrepancy across all eight sample sizes is $0.0026$.
+
+A single median weight $w_g = \operatorname{med}_{i \in g} w_i$ only fits a block whose groups carry comparable information. Under $x_i = m + s(\tau) z_i$ with $s(\tau) = \tau / \sqrt{1 + w_g \tau^2}$, the conditional precision of $z_i$ is $(1 + w_i \tau^2)/(1 + w_g \tau^2)$, which approaches $1$ as $\tau \to 0$ and $w_i / w_g$ as $\tau$ grows; if one group has $90\times$ the precision of the median, it retains an inverted funnel in the upper tail of $\tau$. Each entry therefore records `element_likelihood_precisions` $(w_1, \dots, w_J)$ and `lambda_range`, marking any block of $J \ge 3$ effects `heterogeneous = True` whenever $(1 + w_i \tau_{95}^2)/(1 + w_g \tau_{95}^2)$ leaves $[1/4, 4]$ at the 95th variational percentile $\tau_{95}$. On 2,400 Collatz total stopping times pooled across $B = 12$ bit-length blocks from 10-bit to 768-bit integers (`collatz_wide`, where longer stopping times give high-bit blocks roughly $90\times$ the drift information of 10-bit blocks while all blocks have 200 integers of equal variance precision), `diagnose()` separates the heterogeneous drift block from the homogeneous log-variance block automatically:
+
+```output
+Partial-Centering Weights:
+  - log_mu[12]: lambda=0.092, elements 0.00 to 0.81 (prior sd 0.00929 from tau_mu, cond sd 0.00885) ->
+    partial_centering_recommended (Use per-element partial centering s_i(tau_mu) = tau_mu / sqrt(1 + w_i * tau_mu^2):
+    the elements' likelihood precisions w_i run from 0 to 5.07e+04, so no single centering choice fits the block)
+  - log_v[12]: lambda=0.475 (prior sd 0.0991 from tau_v, cond sd 0.0718) ->
+    partial_centering_recommended (Use partial centering s(tau_v) = tau_v / sqrt(1 + w * tau_v^2)
+    with w = 92.2, the likelihood precision of one effect (lambda=0.48))
+```
 
 ### 3.5 Four-Point Constraint Probing and Rate / Boundary Lever Arms
 
@@ -740,7 +753,7 @@ Diagnosing a bad parameterization still leaves manual algebra and potential Jaco
 
 `reparameterize_stan` masks `//` and `/* ... */` comments with spaces of matching byte length (preserving exact character offsets while ensuring commented-out priors never trigger rules), then locates top-level Stan blocks with a brace-matching scanner. Every firing rule replaces the original declaration in `parameters` with unconstrained or orthogonalized latent coordinates, inserts the forward reconstruction of the original variable name and type at the top of `transformed parameters` in dependency order (scalar prior maps first, hierarchical hypermeans and group vectors that read those scales second, and coupled rate or ODE maps third) followed immediately by `jacobian += ...;`, and leaves `model` and `generated quantities` byte-for-byte identical. Because Stan 2.36+ includes `jacobian +=` terms during sampling and variational optimization while omitting them during `log_prob(..., jacobian=false)` MLE calls, every sampling statement and ODE call in `model` sees the reconstructed variables with the exact change-of-variables determinant.
 
-To avoid degrading models that are already well-parameterized, the rewriter enforces three guards. First, before warping a scale parameter $\tau$, it scans `transformed parameters` and `model` for manual non-centering expressions such as `mu + tau * eta` or `tau * z`, skipping bounded tangent warps on $\tau$ if the user already non-centered the hierarchy by hand. Second, when `theta ~ normal(mu, tau)` uses `tau ~ lognormal(m, s)` (whose density vanishes smoothly as $\tau \to 0^+$ rather than remaining positive at zero like half-normal, exponential, or half-Cauchy priors), blindly non-centering data-rich hierarchies creates an inverse funnel; without `insights`, `lognormal`-scaled hierarchies are left alone unless `theta` is a `sum_to_zero_vector`, and with `--guided` (`insights` supplied) they rewrite only when `diagnose` reports $\hat{\lambda}_g < 0.85$ or $\hat{k} > 0.5$. Third, whenever `insights` supplies an empirical centering weight $\hat{\lambda}_g \in (0.05, 0.95)$ for `theta`, `partial_centered_s2z` plugs the precision offset $\tau_g = \hat{\lambda}_g / (1 - \hat{\lambda}_g)$ directly into the generated Stan code instead of defaulting to $\tau_g = 0$.
+To avoid degrading models that are already well-parameterized, the rewriter enforces three guards. First, before warping a scale parameter $\tau$, it scans `transformed parameters` and `model` for manual non-centering expressions such as `mu + tau * eta` or `tau * z`, skipping bounded tangent warps on $\tau$ if the user already non-centered the hierarchy by hand. Second, when `theta ~ normal(mu, tau)` uses `tau ~ lognormal(m, s)` (whose density vanishes smoothly as $\tau \to 0^+$ rather than remaining positive at zero like half-normal, exponential, or half-Cauchy priors), blindly non-centering data-rich hierarchies creates an inverse funnel; without `insights`, `lognormal`-scaled hierarchies are left alone unless `theta` is a `sum_to_zero_vector`, and with `--guided` (`insights` supplied) they rewrite only when `diagnose` reports $\hat{\lambda}_g < 0.85$ or $\hat{k} > 0.5$. Third, for hierarchical deviation scales $s(\tau) = \tau / \sqrt{1 + w_g \tau^2}$, an effect $x_i = m + s(\tau) z_i$ with Gaussian likelihood precision $1/\sigma_i^2$ has unit conditional precision $(\tau^2 + \sigma_i^2)/((1 + w_g \tau^2)\sigma_i^2) \equiv 1$ across all $\tau > 0$ precisely when $w_g = 1/\sigma_i^2$ carries likelihood-precision units (rather than the dimensionless odds $\hat{\lambda}_g / (1 - \hat{\lambda}_g)$). With `--guided`, `partial_centered_s2z` and `conjugate_hypermean` plug in the advisor's `likelihood_precision` $w_g = \sigma_{\mathrm{prior}}^{-2}\,\hat{\lambda}_g / (1 - \hat{\lambda}_g)$—or a per-element vector $(w_1, \dots, w_J)$ whenever `heterogeneous = True` and $J \le 1{,}000$—and `StanReparamResult.summary()` states the exact weight used on every block (including 2-element `relative_pair_reparam` rewrites), flagging unguided `w = 0` rewrites as uncalibrated.
 
 ### 4.2 Automatic Transformations and Exact `jacobian +=` Terms
 
@@ -792,15 +805,23 @@ model {
 }
 ```
 
-#### 2. Hierarchical Sum-to-Zero Splitting, Conjugate Hypermeans, and $J = 2$ Reference Pairs
+#### 2. Hierarchical Sum-to-Zero Splitting, Per-Element Partial Centering, Conjugate Hypermeans, and $J = 2$ Reference Pairs
 
-For a centered hierarchical block `vector[J] theta ~ normal(mu, tau)` with normal hyperprior `mu ~ normal(m0, s0)` (`partial_centered_s2z` and `conjugate_hypermean`), marginalizing $\mu$ out of $(\mu, \theta) \mid \tau$ splits $\theta$ into two prior-independent pieces: its sample mean $\bar{\theta} = \frac{1}{J}\sum_{j=1}^J \theta_j \sim \mathcal{N}(m_0,\, s_0^2 + \tau^2 / J)$ and its zero-sum deviations $\theta - \bar{\theta}\mathbf{1}_J$, while the conditional prior of $\mu \mid \bar{\theta}$ is normal with variance $v_\mu = s_0^2 \tau^2 / (\tau^2 + J s_0^2)$ and mean $m_\mu = (\tau^2 m_0 + J s_0^2 \bar{\theta}) / (\tau^2 + J s_0^2)$. Introducing `real z_bar_theta`, `sum_to_zero_vector[J] z_subj_theta` (with partial-centering scale $s_{\mathrm{sub}} = \tau / \sqrt{1 + \tau_g \tau^2}$), and `real z_mu_mu` removes both the $\tau \to 0$ funnel and the $\mu \leftrightarrow \bar{\theta}$ translation ridge at once. Because the orthogonal map from $(\bar{\theta},\, z_{\mathrm{s2z}})$ on the zero-sum hyperplane to $\theta \in \mathbb{R}^J$ carries volume factor $\sqrt{J}$, the exact log-determinant of $(\bar{z}, z_{\mathrm{subj}}, z_\mu) \mapsto (\theta, \mu)$ at fixed $\tau$ is
+For a centered hierarchical block `vector[J] theta ~ normal(mu, tau)` with normal hyperprior `mu ~ normal(m0, s0)` (`partial_centered_s2z` and `conjugate_hypermean`), marginalizing $\mu$ out of $(\mu, \theta) \mid \tau$ splits $\theta$ into two prior-independent pieces: its sample mean $\bar{\theta} = \frac{1}{J}\sum_{j=1}^J \theta_j \sim \mathcal{N}(m_0,\, s_0^2 + \tau^2 / J)$ and its zero-sum deviations $\theta - \bar{\theta}\mathbf{1}_J$, while the conditional prior of $\mu \mid \bar{\theta}$ is normal with variance $v_\mu = s_0^2 \tau^2 / (\tau^2 + J s_0^2)$ and mean $m_\mu = (\tau^2 m_0 + J s_0^2 \bar{\theta}) / (\tau^2 + J s_0^2)$. Introducing `real z_bar_theta`, `sum_to_zero_vector[J] z_subj_theta` (with partial-centering scale $s_{\mathrm{sub}} = \tau / \sqrt{1 + w_g \tau^2}$), and `real z_mu_mu` removes both the $\tau \to 0$ funnel and the $\mu \leftrightarrow \bar{\theta}$ translation ridge at once. Because the orthogonal map from $(\bar{\theta},\, z_{\mathrm{s2z}})$ on the zero-sum hyperplane to $\theta \in \mathbb{R}^J$ carries volume factor $\sqrt{J}$, the exact log-determinant of $(\bar{z}, z_{\mathrm{subj}}, z_\mu) \mapsto (\theta, \mu)$ at fixed $\tau$ is
 
 $$
 \log|\det J| = \frac{1}{2}\log J + \log s_{\mathrm{bar}} + (J - 1)\log s_{\mathrm{sub}} + \frac{1}{2}\log v_\mu.
 $$
 
-Running `reparameterize_stan` on centered Eight Schools (`eight_schools_centered.stan`) emits:
+When `diagnose` marks the block `heterogeneous` (`--guided`), each element $i \in \{1, \dots, J\}$ gets its own scale $s_i(\tau) = \tau / \sqrt{1 + w_i \tau^2}$ from `element_likelihood_precisions`. Setting $D = \operatorname{diag}(s_1, \dots, s_J)$ and $a = m_0 + s_{\mathrm{bar}} z_{\mathrm{bar}}$, the reconstructed effects are $\theta = a\mathbf{1}_J + D z_{\mathrm{subj}}$, and any conjugate hypermean $\mu$ conditions on the actual sample mean $\bar{\theta} = a + \frac{1}{J}\sum_{i=1}^J s_i z_{\mathrm{subj}, i}$ (since $D z_{\mathrm{subj}}$ sums to zero only when the $s_i$ are equal). Writing $z_{\mathrm{subj}} = Q u$ for an orthonormal basis $Q \in \mathbb{R}^{J \times (J - 1)}$ of the zero-sum hyperplane ($Q^\top \mathbf{1}_J = 0$), the Jacobian of $(z_{\mathrm{bar}}, u) \mapsto \theta$ is $|\det[s_{\mathrm{bar}}\mathbf{1}_J \mid D Q]| = s_{\mathrm{bar}}\bigl(\prod_{i=1}^J s_i\bigr)\bigl(\sum_{i=1}^J s_i^{-1}\bigr) / \sqrt{J}$, giving
+
+$$
+\log|\det J_{\mathrm{het}}| = -\frac{1}{2}\log J + \log s_{\mathrm{bar}} + \sum_{i=1}^J \log s_i + \log\!\left(\sum_{i=1}^J s_i^{-1}\right) + \frac{1}{2}\log v_\mu,
+$$
+
+which reduces identically to the homogeneous formula when $s_1 = \dots = s_J = s_{\mathrm{sub}}$. On `collatz_wide`, `reparameterize_stan(..., insights=ins)` emits per-element weights on `log_mu` alongside a scalar likelihood-precision weight ($w = 92.2$) on `log_v` in `transformed parameters` while leaving `model` unchanged.
+
+Running unguided `reparameterize_stan` on centered Eight Schools (`eight_schools_centered.stan`) emits:
 
 ```stan
 data {
@@ -861,15 +882,15 @@ transformed parameters {
 
 When a susceptible-infectious-recovered ODE declares `real<lower=0> beta, gamma` and `real<lower=0, upper=1> i0` (`sir_growth_anchor`), `reparameterize_stan` replaces `beta` with unconstrained `phi_r` so $r = \operatorname{softplus}(\phi_r)$ and $\beta = \gamma + r$ ($\log|\partial\beta/\partial\phi_r| = \operatorname{log\_inv\_logit}(\phi_r)$), and shifts `logit(i0)` by $-r\,t_{\mathrm{ref}}$ (`t_ref = 2.5` by default, or calibrated from `insights`) to decouple early exponential growth from initial prevalence. Similarly, in saturable Michaelis–Menten elimination where concentrations sit near or below $K_m$ so $V_m$ and $K_m$ trade off along $CL_{\mathrm{int}} = V_m / K_m$ (`michaelis_menten_clearance`), replacing `V_m` with `CL_int` and reconstructing `V_m = CL_int * K_m` (`jacobian += log(K_m)`) straightens the hyperbolic ridge.
 
-### 4.3 Exact Jacobian Verification and Nine-Model Benchmark Suite
+### 4.3 Exact Jacobian Verification and Ten-Model Benchmark Suite
 
-Every rule in `reparam.py` is tested numerically before benchmarking. For each model, we draw random points $z^{(m)} \in \mathbb{R}^d$ in the *rewritten* unconstrained space, map each $z^{(m)}$ through the rewritten model's `param_constrain(..., include_tp=True)` to recover the reconstructed original parameters, pull those back to the *original* model's unconstrained coordinates $x^{(m)}$, and compare the induced densities including finite-difference log-Jacobians $\log|\det \partial x / \partial z|$. If the Stan `jacobian +=` term is exact, the difference $\Delta_m = \log p_{\mathrm{rewritten}}(z^{(m)}) - \bigl[\log p_{\mathrm{orig}}(x^{(m)}) + \log|\det \partial x/\partial z(z^{(m)})|\bigr]$ is constant across all $z^{(m)}$ up to floating-point rounding. Across all nine models in @tbl-reparam-suite, the peak-to-peak discrepancy (`Jacobian ptp`) lies between $1.22 \times 10^{-10}$ and $1.05 \times 10^{-9}$.
+Every rule in `reparam.py` is tested numerically before benchmarking. For each model, we draw random points $z^{(m)} \in \mathbb{R}^d$ in the *rewritten* unconstrained space, map each $z^{(m)}$ through the rewritten model's `param_constrain(..., include_tp=True)` to recover the reconstructed original parameters, pull those back to the *original* model's unconstrained coordinates $x^{(m)}$, and compare the induced densities including finite-difference log-Jacobians $\log|\det \partial x / \partial z|$. If the Stan `jacobian +=` term is exact, the difference $\Delta_m = \log p_{\mathrm{rewritten}}(z^{(m)}) - \bigl[\log p_{\mathrm{orig}}(x^{(m)}) + \log|\det \partial x/\partial z(z^{(m)})|\bigr]$ is constant across all $z^{(m)}$ up to floating-point rounding. Across all ten models in @tbl-reparam-suite, the peak-to-peak discrepancy (`Jacobian ptp`) lies between $1.41 \times 10^{-10}$ and $2.96 \times 10^{-8}$.
 
 ```{r}
 #| label: fig-reparam-impact
-#| fig-cap: "Impact of automatic source rewriting (weftmc.reparameterize_stan) across nine Stan models. Left: pure Stein-IV PSIS k_hat before and after rewriting (arma11's divergent k_hat = Inf is plotted at 2.6). Rewriting pulls five previously failing models below the k_hat = 0.5 threshold where density-only variational MTM and zero-overhead VI operate. Right: 4-chain weftmc.sample effective sample size per second (ESS/s) speedup ratio after / before on a log10 scale."
+#| fig-cap: "Impact of automatic source rewriting (weftmc.reparameterize_stan) across ten Stan models, including per-element guided partial centering on 10-bit to 768-bit Collatz stopping times (collatz_wide). Left: affine Stein-IV PSIS k_hat before and after rewriting. Right: 4-chain weftmc.sample effective sample size per second (ESS/s) speedup ratio after / before on a log10 scale."
 #| fig-width: 10.5
-#| fig-height: 5.0
+#| fig-height: 5.2
 
 rb <- read.csv("reparam-benchmarks.csv", stringsAsFactors = FALSE)
 rb <- rb[order(rb$speedup_x), ]
@@ -973,7 +994,7 @@ p_ess <- ggplot(rb, aes(x = speedup_x, y = model_f, fill = bar_dir)) +
 
 ```{r}
 #| label: tbl-reparam-suite
-#| tbl-cap: "Exactness check (Jacobian peak-to-peak error), Stein-IV geometry before and after weftmc.reparameterize_stan, and 4-chain weftmc.sample ESS/s across nine Stan models."
+#| tbl-cap: "Exactness check (Jacobian peak-to-peak error), affine Stein-IV geometry before and after weftmc.reparameterize_stan, and 4-chain weftmc.sample ESS/s across ten Stan models."
 
 rb_tab <- read.csv("reparam-benchmarks.csv", stringsAsFactors = FALSE)
 rb_tab <- rb_tab[order(-rb_tab$speedup_x), ]
@@ -1001,9 +1022,9 @@ disp_rb <- data.frame(
 kable(disp_rb, row.names = FALSE, align = c("l", "r", "l", "r", "r", "r", "r", "r"))
 ```
 
-In @fig-reparam-impact and @tbl-reparam-suite, non-centering Neal's 8-dimensional `funnel` via `partial_centered_s2z` drops $\hat{k}$ from $+0.17$ to $-1.75$ and switches `weftmc.sample` from trajectory `nuts` ($140.6\text{ ESS/s}$) to density-only `variational_mtm` ($410{,}580.8\text{ ESS/s}$, a $2{,}921\times$ jump). On `eight_schools_c`, combining `cauchy_tan_reparam` and `conjugate_hypermean` removes the $\max\rho = 3.0 \times 10^8$ centered funnel ($\max\rho \to 1.08$, $\hat{k}: +1.10 \to +0.30$), raising 4-chain throughput $14.02\times$, and on `exp_hyperprior`, `uncentered_exponential_icdf + conjugate_hypermean` lifts NUTS throughput $37.19\times$ ($1{,}309.5 \to 48{,}701.9\text{ ESS/s}$). On `arma11` and `arK`, `cauchy_tan_reparam` pulls $\hat{k}$ from $\infty$ and $+1.21$ down to $+0.13$ and $+0.29$; on `s2z2_asymmetric` ($n_1 = 64$, $n_2 = 1$), replacing `sum_to_zero_vector[2]` with `relative_pair_reparam` drops $\hat{k}$ from $+0.56$ to $+0.13$ and $\max\rho$ from $1.53$ to $1.01$; and on `sir_prepeak`, `sir_growth_anchor` lowers $\hat{k}$ from $+2.28$ to $+0.74$ and speeds up 4-chain ODE NUTS $7.44\times$ ($5.2 \to 38.6\text{ ESS/s}$).
+In @fig-reparam-impact and @tbl-reparam-suite, non-centering Neal's 8-dimensional `funnel` via `partial_centered_s2z` drops affine Stein-IV $\hat{k}$ from $+1.11$ to $-1.58$ and switches `weftmc.sample` from trajectory `nuts` ($142.8\text{ ESS/s}$) to density-only `variational_mtm` ($407{,}262.7\text{ ESS/s}$, a $2{,}853\times$ jump). On the 28-dimensional unequal-group `collatz_wide` funnel (10-bit to 768-bit stopping times, where drift precisions span a $90\times$ range), per-element `--guided` `conjugate_hypermean` eliminates all $334$ reflected leapfrog steps (`refl = 0`) and lifts 4-chain NUTS throughput $171.2\times$ ($3.0 \to 505.3\text{ ESS/s}$). On `exp_hyperprior`, guided `uncentered_exponential_icdf + conjugate_hypermean` eliminates all $91$ reflected steps and raises NUTS throughput $29.18\times$ ($1{,}389.0 \to 40{,}536.2\text{ ESS/s}$), while on `eight_schools_c`, `cauchy_tan_reparam + conjugate_hypermean` removes $247$ reflected steps, switches the sampler gate to `variational_mtm`, and boosts throughput $17.92\times$ ($1{,}490.8 \to 26{,}708.3\text{ ESS/s}$). On `sir_prepeak`, `sir_growth_anchor` cuts $\max\rho$ from $13.93$ to $7.38$ and speeds up 4-chain ODE NUTS $7.23\times$ ($5.4 \to 38.8\text{ ESS/s}$), and on `s2z2_asymmetric` ($N_1 = 200$, $N_2 = 4$) and `gamma_shape_rate`, `relative_pair_reparam` and `gamma_shape_mean_orthogonal` drop $\max\rho$ to $1.01$ and $1.00$ with $1.30\times$ and $1.15\times$ gains.
 
-The one regression in @tbl-reparam-suite is the 2-parameter `cauchy_invchi2` model, where sufficient statistics already dominate the Cauchy and inverse-gamma priors so the original posterior mixes rapidly without rewriting. Evaluating `tan(u)` and nested `log1p_exp` calls at every leapfrog step adds extra transcendental evaluations, lowering throughput from $123{,}441\text{ ESS/s}$ to $93{,}730\text{ ESS/s}$ ($0.76\times$). Passing `--guided` avoids that cost whenever `diagnose()` shows the original posterior already has $\max\rho \approx 1$ and well-behaved tails.
+Two well-conditioned low-dimensional models (`arK` at $0.97\times$ and `cauchy_invchi2` at $0.92\times$) show minor slowdowns when rewritten unconditionally: sufficient statistics already dominate the Cauchy and inverse-gamma priors, so evaluating `tan(u)` and `log1p_exp` inside `transformed parameters` adds a few percent of overhead. Passing `--guided` avoids uncalibrated rewrites whenever `diagnose()` shows the original posterior already has $\max\rho \approx 1$ and passing proposal weights.
 
 ## 5. Practical Workflow and Scope Boundaries
 
@@ -1029,21 +1050,21 @@ from weftmc import diagnose, fit_sr_vi, fit_vi, reparameterize_stan, sample_ense
 
 # 1. Pure variational inference (SR-WeftVI: 0 s MCMC, refine="never")
 vi = fit_sr_vi("model.stan", data="data.json", draws=4000, threads=4, seed=911)
-print(vi.format_posterior_table())
-vi_draws = vi.to_dict()          # {"mu": (4000,), "theta": (4000, J), ...}
+print(vi.format_posterior_table())   # headed by PSIS k_hat & ESS; warns when k_hat > 0.7
+vi_draws = vi.to_dict()              # {"mu": (4000,), "theta": (4000, J), ...}
 
-# 2. Structural advisor + optional Stan 2.36+ source rewrite
+# 2. Structural advisor + guided Stan 2.36+ source rewrite (block or per-element weights)
 insights = diagnose("model.stan", data="data.json", seed=911)
 print(insights.summary())
 rewritten = reparameterize_stan("model.stan", insights=insights, output_path="model_reparam.stan")
 
 # 3. Massively parallel 80x50 ensemble MCMC or 4x1000 independent-chain MCMC
 fit_80 = sample_ensemble("model.stan", data="data.json", chains=80, draws=50, threads="max", seed=911)
-print(fit_80.summary())          # reports ESS, split R-hat, and 16x5 nested R-hat
+print(fit_80.summary())              # reports Health, ESS, split R-hat, and 16x5 nested R-hat
 fit_4 = sample_stan("model_reparam.stan", data="data.json", chains=4, draws=1000, threads=4, seed=911)
 ```
 
-Two boundaries still require manual modeling judgment. First, `reparameterize_stan` matches standard Stan declarations and sampling statements; when hierarchical priors sit inside custom `functions` blocks, ragged index slices, or multivariate Kronecker products (`phylo_mv` in [Post 14](../post-14-weftmc/weftmc-rewrite.qmd)), `diagnose()` still surfaces the elevated $\rho_j$ ratios and centering weights $\hat{\lambda}_g$ from score geometry while writing the custom `sum_to_zero_constrain()` or Cholesky partial-centering block remains manual ([Post 13](../post-13-s2z-fisher-geometry/s2z-fisher-geometry.qmd)). Second, on non-Gaussian GP latent fields, saturating ODE likelihood ridges, multimodal mixtures, or heavy-tailed Cauchy priors where `fit_sr_vi` finishes with elevated `vi.psis["k_hat"]` ($> 0.5$), static importance weights cannot replace Markov transitions; checking `vi.psis["k_hat"]` tells you directly when to switch on `fit_vi(..., refine="auto")` or move to `sample_ensemble` and `sample_stan`.
+Two boundaries still require manual modeling judgment. First, `reparameterize_stan` matches standard Stan declarations and sampling statements; when hierarchical priors sit inside custom `functions` blocks, ragged index slices, or multivariate Kronecker products (`phylo_mv` in [Post 14](../post-14-weftmc/weftmc-rewrite.qmd)), `diagnose()` still surfaces the elevated $\rho_j$ ratios and centering weights $\hat{\lambda}_g$ from score geometry while writing the custom `sum_to_zero_constrain()` or Cholesky partial-centering block remains manual ([Post 13](../post-13-s2z-fisher-geometry/s2z-fisher-geometry.qmd)). Second, on non-Gaussian GP latent fields, saturating ODE likelihood ridges, multimodal mixtures, or heavy-tailed Cauchy priors where `fit_sr_vi` finishes with `vi.psis["k_hat"] > 0.7` and triggers `WeftDiagnosticWarning` (`vi.reliability()["status"] == "unreliable"`), static importance weights cannot replace Markov transitions; that warning tells you directly when to switch on `fit_vi(..., refine="auto")` or move to `sample_ensemble` and `sample_stan`.
 
 ::: {.callout-note}
 The variational algorithms, geometric diagnostics, automatic Stan reparameterization rules in [WeftMC](https://github.com/spinkney/WeftMC), and benchmark design are mine. Part of the C++17/Python implementation, benchmark scripts, and this post was developed with assistance from Antigravity.
