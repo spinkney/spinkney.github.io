@@ -14,6 +14,8 @@ resources:
   - sr-weftvi-comparison.csv
   - sr-weftvi-by-regime.csv
   - sr-weftvi-per-model-117.csv
+  - unified-vi-panel-a.csv
+  - unified-vi-panel-b.csv
   - advisor-j2-curve.csv
   - advisor-diagnostics.csv
   - reparam-benchmarks.csv
@@ -36,9 +38,9 @@ $$
 
 Fitting Gaussian variational approximations through this identity goes back to Opper and Archambeau [@opper2009], with recent score-based Gaussian methods including Gaussian Score Matching VI (GSM-VI) [@modi2023], Batch and Match (BaM) [@cai2024], and Fisher-divergence HMC preconditioning [@seyboldt2026]. Several other pieces come straight from published work as well: quasi-Newton pilots and importance resampling follow Pathfinder [@zhang2022], Pareto-smoothed importance sampling (PSIS) tail shape diagnostics $\hat{k}$ follow @yao2018 and @vehtari2024, weak-form bump test functions as instrumental variables for noisy SDEs come from Weak SINDy [@messenger2021wsindy] and WAIVES [@ruzayqat2026waives], algebraic blow-up of singular parameter cones and normal-crossing tail forms come from Watanabe's singular learning theory [@watanabe2009], coordinate skewness and tail warps use the Sinh-Arcsinh family of Jones and Pewsey [@jones2009sas], and multi-chart importance pooling uses deterministic defensive mixtures [@owen2000is].
 
-On top of those ingredients, WeftMC makes specific algorithmic choices for black-box Stan models. In the Gaussian pass (`Stein-IV`), each probe $u_k$ splits into an instrument $z_k$ and independent noise $\varepsilon_k$ so selecting a low-rank residual subspace $Q_k$ from $K \ll d$ probes does not bias residual diagonal precisions downward on the orthogonal complement. Forty-eight mirrored gradient evaluations then test log-curvature asymmetry across the mean to detect hierarchical scale parents at any dimension $d$, fitting triangular or Woodbury transports only when held-out reverse KL improves. On large-$N$ mini-batch streams, WeftMC turns single-trajectory WAIVES into a short-horizon multi-chain panel IV across 8 to 16 dispersed SGD chains (avoiding the $\Sigma_{\mathrm{SG}} \ne P_w$ stationary-covariance bias of @mandt2017sgd) and pairs replayable batches with two-fold cross-fitted `SVRG-Stein` [@johnson2013svrg].
+On top of those ingredients, WeftMC makes specific algorithmic choices for black-box Stan models. In the Gaussian pass (`Stein-IV`), each probe $u_k$ splits into an instrument $z_k$ and independent noise $\varepsilon_k$ so selecting a low-rank residual subspace $Q_k$ from $K \ll d$ probes does not bias residual diagonal precisions downward on the orthogonal complement. Forty-eight mirrored gradient evaluations then test log-curvature asymmetry across the mean to detect hierarchical scale parents at any dimension $d$, supplemented on multi-block centered hierarchies by 3-point per-block curvature differencing that separates likelihood curvature from additive exponential parent precisions to construct an $O(d)$ Rao–Blackwell blow-up pull-back. On large-$N$ mini-batch streams, WeftMC turns single-trajectory WAIVES into a short-horizon multi-chain panel IV across 8 to 16 dispersed SGD chains (avoiding the $\Sigma_{\mathrm{SG}} \ne P_w$ stationary-covariance bias of @mandt2017sgd), pairs replayable batches with two-fold cross-fitted `SVRG-Stein` [@johnson2013svrg], and extends `fit_sr_vi` to `MiniBatchTarget` through single-batch blow-up discovery, a pulled-back monotone sL-BFGS mode pilot, and anchor-plus-score linear control-variate PSIS-SIR.
 
-From that fitted $O(d \cdot r)$ operator, `weftmc.fit_vi` (`refine="auto"`) gates short 4-chain C++17 NUTS trajectories on PSIS $\hat{k} > 0.5$ (falling back to a diagonal frame with transient metric adaptation when $d \ge 12$ and the underlying Gaussian chart fails its held-out log-ratio dispersion audit), while strictly MCMC-free `SR-WeftVI` (`weftmc.fit_sr_vi`, `refine="never"`) combines L-BFGS funnel-neck arrest, blow-up versus Woodbury chart selection, Sinh-Arcsinh warps, a Sobol QMC chart atlas, and forward-density latent adaptive importance sampling to pass `101/117` (`86.3%`) reference benchmarks in `46.4 s` with zero MCMC transitions (heading posterior tables with $\hat{k}$, proposal-pool ESS, and distinct-draw counts and raising `WeftDiagnosticWarning` whenever $\hat{k} > 0.7$). Finally, `weftmc.diagnose` reads closed-form variance-inflation ratios $\rho_j$, Stan-source-calibrated and per-element centering weights $\hat{\lambda}_g$, and nonlinear link lever arms off $B_0$ in $O(d \cdot r)$ operations, and `weftmc.reparameterize_stan` rewrites Stan 2.36+ `parameters` blocks with exact `jacobian +=` reconstructions in `transformed parameters` while leaving `model` untouched. Sections 2, 3, and 4 go through each part in turn.
+From that fitted $O(d \cdot r)$ operator, `weftmc.fit_vi` (`refine="auto"`) gates short 4-chain C++17 NUTS trajectories on PSIS $\hat{k} > 0.5$ (running in the active chart or pulled-back blow-up coordinates, and falling back to a diagonal frame with transient metric adaptation when $d \ge 12$ and the underlying Gaussian chart fails its held-out log-ratio dispersion audit), while strictly MCMC-free `SR-WeftVI` (`weftmc.fit_sr_vi`, `refine="never"`) combines L-BFGS funnel-neck arrest, blow-up versus Woodbury chart selection, Sinh-Arcsinh warps, a Sobol QMC chart atlas, and forward-density latent adaptive importance sampling to pass `102/117` (`87.2%`) reference benchmarks in `71.0 s` (`0.071 s` and `0.082 s` medians) with zero MCMC transitions (heading posterior tables with $\hat{k}$, proposal-pool ESS, and distinct-draw counts and raising `WeftDiagnosticWarning` whenever $\hat{k} > 0.7$). Finally, `weftmc.diagnose` reads closed-form variance-inflation ratios $\rho_j$, Stan-source-calibrated and per-element centering weights $\hat{\lambda}_g$, and nonlinear link lever arms off $B_0$ in $O(d \cdot r)$ operations, and `weftmc.reparameterize_stan` rewrites Stan 2.36+ `parameters` blocks with exact `jacobian +=` reconstructions in `transformed parameters` while leaving `model` untouched. Sections 2, 3, and 4 go through each part in turn.
 
 ## 2. Inside `weftmc.fit_vi` and `fit_sr_vi`: Stein-IV Precision, Funnel Transports, Mini-Batch IV, and Singularity-Resolved Pure VI
 
@@ -213,7 +215,27 @@ For any symmetric density in whitened space (Gaussian, Student-$t$, or symmetric
 
 When scale parents and modulated children are found, WeftMC decouples the parent columns in $B_0$ so parents precede children cleanly, then fits a triangular hierarchical transport with per-parent shift and skewness and a parent-to-child scale matrix $C \in \mathbb{R}^{|S_{\mathrm{fibers}}| \times |S_{\mathrm{parents}}|}$ via proximal L-BFGS in $O(d \cdot r)$ operations. When no scale parent appears yet non-Gaussian score residuals remain, WeftMC fits a coupled nonlinear warp inside the top singular subspace of $g_{z, p}^\pm \mp z_p$ (skipping cross-coordinate coupling at $d \ge 64$ if baseline log-ratio dispersion exceeds $1.85$). Either nonlinear map replaces the affine Gaussian $(m, B_0)$ only if held-out reverse KL improves on independent draws; if importance weights still collapse ($\widehat{\mathrm{ESS}}_{\mathrm{PSIS}}/M < 0.02$), `fit_vi` drops off-diagonal low-rank terms and falls back to a diagonal Gaussian around $m$.
 
-### 2.3 Mini-Batch Score Matching: Panel WAIVES and Cross-Fitted SVRG-Stein
+On centered multi-block hierarchies where several scale parents or unequal group likelihood precisions act on the same latent block (`eight_schools_centered`, `d_10909`, `d_12032`), a single mirrored pass around an already neck-biased mode can leave $\hat{k} > 0.35$. Whenever the primary C++ fit finishes under 12 seconds with $\hat{k} > 0.50$ (or without an active C++ blow-up at $\hat{k} > 0.35$ or $\widehat{\mathrm{ESS}}/M < 0.35$), `blowup.py` probes candidate unconstrained child blocks $B$ ($|B| \ge 3$, excluding coupled constrained manifolds such as `sum_to_zero_vector`, `simplex`, or `cholesky_factor_corr` whose unconstrained and constrained element counts differ) by 3-point diagonal curvature differencing. Under an additive partial-precision hierarchy, child $j \in B$ has conditional diagonal precision
+
+$$
+H_j(v) = -\frac{\partial^2 \log\pi}{\partial q_j^2}(v) = w_{0, j} + \sum_{p \in \mathcal{P}} c_{p, j}\, e^{\alpha_{p, j} v_p},
+$$
+
+where $w_{0, j} \ge 0$ is the likelihood precision of group $j$ and $\alpha_{p, j} \in \{-2, -1, +1, +2\}$ is the discrete log-precision exponent of scale parent $p$ ($\alpha = -2$ for `normal(mu, exp(v_p))`, $\alpha = +1$ for log-precision parameterizations). Evaluating block-simultaneous central differences along $q_B$ at three parent shifts $\Delta v_p \in \{-1, 0, +1\}$ cancels $w_{0, j}$ and all unperturbed parents out of $\Delta_+ = H_j(v_{p, 0} + 1) - H_j(v_{p, 0})$ and $\Delta_- = H_j(v_{p, 0}) - H_j(v_{p, 0} - 1)$, recovering the exponent and prior scale in closed form:
+
+$$
+\hat{\alpha}_{p, j} = \operatorname{snap}\!\left(\log\frac{\Delta_+}{\Delta_-},\; \{-2, -1, +1, +2\}\right), \qquad \hat{c}_{p, j} = \frac{\Delta_+}{\bigl(e^{\hat{\alpha}_{p, j}} - 1\bigr)\,e^{\hat{\alpha}_{p, j} v_{p, 0}}}.
+$$
+
+Requiring strict second-difference convexity ($\Delta_+ + \Delta_- > 0$) and snapping residual $|\log(\Delta_+/\Delta_-) - \hat{\alpha}_{p, j}| \le 0.45$ across at least 60% of the block rejects symmetric correlation couplings, after which $w_{0, j} = \max\bigl(0,\, H_j(v_0) - \sum_p \hat{c}_{p, j} e^{\hat{\alpha}_{p, j} v_{p, 0}}\bigr)$ and one cross-derivative probe per scalar block extracts linear hyper-mean couplings $M_p$. The resulting $O(d)$ block-triangular Rao–Blackwell pull-back (`MultiParentPulledBackTarget`),
+
+$$
+\mathrm{prec}_j(\xi) = w_{0, j} + \epsilon + \sum_{p \in \mathcal{P}} \hat{c}_{p, j}\, e^{u_{\mathrm{eff}}(\hat{\alpha}_{p, j} \xi_p)}, \qquad q_j(\xi) = \mu_{\mathrm{post}, j}(\xi) + \frac{\xi_j}{\sqrt{\mathrm{prec}_j(\xi)}},
+$$
+
+with $\mu_{\mathrm{post}, j}(\xi) = \bigl(a_{0, j} + \sum_p \hat{c}_{p, j} e^{u_{\mathrm{eff}}(\hat{\alpha}_{p, j} \xi_p)} \mu_{p, j}(\xi_{\mathrm{hm}})\bigr) / \mathrm{prec}_j(\xi)$ and smooth $\tanh$ saturation $u_{\mathrm{eff}}$ beyond $|\alpha \xi_p| = 14$, adds $-\tfrac{1}{2}\sum_{j \in \mathcal{C}} \log \mathrm{prec}_j(\xi)$ from its Jacobian determinant directly onto $\log\pi(q(\xi))$, cancelling the $+\tfrac{1}{2}\sum_j \log \mathrm{prec}_j$ centered-prior singularity before L-BFGS and Stein-IV refit in $\xi$-space. To prevent diagonal pull-backs from degrading non-centered dense-covariance blocks (such as phylogenetic Cholesky priors `Lcov * z_1`), WeftMC accepts the pulled-back fit only when $\hat{k}_{\mathrm{pb}} \le 0.75$, held-out evidence improves (or $\hat{k}_{\mathrm{pb}} < \hat{k}_{\mathrm{base}} - 0.08$), and neither $\hat{k}$ nor ESS degrades whenever the primary chart already has $\hat{k}_{\mathrm{base}} \le 0.60$.
+
+### 2.3 Mini-Batch Score Matching: Panel WAIVES, Cross-Fitted SVRG-Stein, and Mini-Batch `fit_sr_vi`
 
 On large datasets where full likelihood sweeps are expensive, substituting a mini-batch score $\hat{g}_{\mathcal{B}}(x) = \nabla_x \log p(x) + \frac{N}{|\mathcal{B}|}\sum_{i \in \mathcal{B}} \nabla_x \log p(y_i \mid x)$ breaks naive score matching for two reasons. First, constant-step SGD iterates [@mandt2017sgd] have stationary covariance satisfying $P \Sigma_{\mathrm{SGD}} + \Sigma_{\mathrm{SGD}} P \propto \Sigma_{\mathrm{SG}}$, which equals $P^{-1}$ only when gradient noise aligns with Fisher curvature ($\Sigma_{\mathrm{SG}} \propto P$); under misspecification, heavy-tailed leverage, or hierarchical priors where prior precision dominates likelihood noise, $\Sigma_{\mathrm{SG}} \ne P$ inflates noisy coordinates and pinches latent blocks. Second, regressing noisy scores $\hat{g}_t$ directly on stochastic iterate positions $x_t$ introduces errors-in-variables bias because $x_t$ accumulates past mini-batch noise, while outer products $\hat{g}_t \hat{g}_t^\top$ add $\Sigma_{\mathrm{SG}}$ onto $P^2$.
 
@@ -233,11 +255,23 @@ $$
 
 Sharing $\mathcal{B}_k$ across $+\delta_k$ and $-\delta_k$ cancels both $\bar{g}(m)$ and the zero-order batch error $\hat{g}_{\mathcal{B}_k}(m) - \bar{g}(m)$, leaving $O(\|\delta_k\|)$ curvature variation rather than $O(1)$ gradient noise. Splitting probe pairs into two equal folds (Fold A for subspace basis $Q$, Fold B for out-of-sample precision multipliers $\beta$) prevents subspace overfitting on finite batches.
 
+Calling `fit_sr_vi(mb_target)` (`transport="sr"`, `optimizer="slbfgs_adamw"`, `psis_mode="control_variate"`) combines either `Panel WAIVES` or `SVRG-Stein` with singularity resolution in three subsampled steps:
+
+1. **Single-batch blow-up discovery before optimization.** On any fixed mini-batch $\mathcal{B}$, the subsampled child curvature is $\hat{H}_{\mathcal{B}, j}(v) = \hat{w}_{\mathcal{B}, j} + \sum_p c_{p, j} e^{\alpha_{p, j} v_p}$ because hierarchical prior terms do not scale with $\mathcal{B}$. Differencing $\hat{H}_{\mathcal{B}, j}(v_p + 1) - \hat{H}_{\mathcal{B}, j}(v_p)$ on that single shared batch $\mathcal{B}$ cancels the noisy batch likelihood curvature $\hat{w}_{\mathcal{B}, j}$ identically, while a stratified pool of chunks estimates $(w_{0, j}, a_{0, j})$ once ($N \ge 16 |B|_{\max}$ and $|\mathcal{B}| \ge |B|_{\max}$). Discovering the pull-back before running mode optimization keeps the pilot out of the centered $-J v \to +\infty$ throat.
+2. **Pulled-back monotone shared-batch sL-BFGS pilot.** Before `StableAdamW` and `WAIVES`/`SVRG-Stein` run in $\xi$-space, up to 64 monotone line-searched shared-batch L-BFGS steps (`max |s_k| <= 2` per coordinate, freezing Rao–Blackwellized children at $\xi_{\mathrm{child}} = 0 \implies q_{\mathrm{child}} = \mu_{\mathrm{post}}(\xi)$ and stopping early once $\|\Delta \xi_k\|_\infty < 0.02$) move poorly scaled intercepts and regression coefficients onto the typical set without full-dataset passes.
+3. **Anchor-plus-score control-variate PSIS-SIR.** Instead of spending $M = 1{,}024$–$2{,}048$ full-dataset passes to audit importance weights, WeftMC evaluates one full-data anchor $(\log\pi(m_\xi), \nabla\log\pi(m_\xi))$ at the fitted mode $m_\xi$ and scores all $M$ proposals across $k_{\mathrm{cv}} \in [3, 6]$ shared mini-batches $\mathcal{S}$ using the first-order control variate
+
+$$
+\widehat{\log\pi}(\xi) = \log\pi(m_\xi) + \Bigl(\widehat{\log\pi}_{\mathcal{S}}(\xi) - \widehat{\log\pi}_{\mathcal{S}}(m_\xi)\Bigr) + \Bigl(\nabla\log\pi(m_\xi) - \nabla\widehat{\log\pi}_{\mathcal{S}}(m_\xi)\Bigr)^\top (\xi - m_\xi),
+$$
+
+whose zero- and first-order subsample errors vanish around $m_\xi$. When $\hat{k}_{\mathrm{cv}} \le 0.70$, systematic importance resampling corrects skew and marginal variance; when $\hat{k}_{\mathrm{cv}} > 0.70$, WeftMC skips resampling and emits finite-MGF Gaussian chart draws $\mathcal{N}(0, I_d)$ mapped through `forward_map` rather than heavy $t_5$ proposal tails whose exponential pushes `<lower=0>` scale parameters to infinity.
+
 ### 2.4 PSIS-Gated C++17 Stein-Chart NUTS Refinement
 
 Any variational family that stops at an affine or triangular chart (Pathfinder [@zhang2022], ADVI [@kucukelbir2017], or unrefined `fit_vi` with `refine=False`) understates uncertainty once posterior tails are heavier or more curved than the chart. Drawing $M$ points $z_m$ from the defensive mixture $0.93\,\mathcal{N}(0, I_d) + 0.07\,t_6(0, 1.25^2 I_d)$ yields finite-variance importance weights $w_m = \pi(T(z_m))|\det J_T(z_m)| / g(z_m)$ only when PSIS $\hat{k} < 0.5$ [@vehtari2024]; for $\hat{k} \ge 0.5$, $\mathbb{E}[w^2] = \infty$, a handful of draws dominate the weights, and resampled standard errors collapse.
 
-With `refine="auto"` (the default in `weftmc.fit_vi`), $\hat{k} \le 0.5$ returns Pareto-smoothed importance-resampled draws right away with zero extra target calls. When $\hat{k} > 0.5$, `fit_vi` launches four short parallel C++17 NUTS chains initialized at top-weight PSIS draws pulled back to whitened Stein-IV coordinates $u = B_0^{-1}(x - m)$. Because `refinement_plan` strips any nonlinear transport back to the Gaussian chart $(m, B_0)$, `fit_vi` first checks that Gaussian chart's held-out log-ratio standard deviation (`gaussian_holdout`, preserved across multi-basin atlas swaps). When $B_0$ passes the audit, unit-metric NUTS with dual-averaged step sizes (`max_treedepth = 7`, default 64 warmup + 128 sampling transitions per chain) follows curved ridges and skewed boundaries directly. When $d \ge 12$ and the Gaussian chart's held-out log-ratio SD exceeds $\max(1.45, 0.071\sqrt{d})$, freezing stale off-diagonal directions would pinch trajectories away from the pilot scale ([Post 14](../post-14-weftmc/weftmc-rewrite.qmd)), so `refinement_plan` switches to a diagonal frame (`diagonal_frame = True`, preconditioned by `B_0.marginal_scales()`) with transient diagonal metric adaptation and records `RefinementHealth` (`reflected_steps`, `min E-BFMI`, `depth_cap`, and `flagged_chains`) in `diagnostics["ensemble_refinement"]`.
+With `refine="auto"` (the default in `weftmc.fit_vi`), $\hat{k} \le 0.5$ returns Pareto-smoothed importance-resampled draws right away with zero extra target calls. When $\hat{k} > 0.5$, `fit_vi` launches four short parallel C++17 NUTS chains initialized at top-weight PSIS draws pulled back to whitened Stein-IV coordinates $u = B_0^{-1}(x - m)$ (or inside the pulled-back `MultiParentPulledBackTarget` $\xi$-coordinates when multi-parent blow-up is active, pushing draws forward after sampling). Because `refinement_plan` strips any C++ nonlinear transport back to the Gaussian chart $(m, B_0)$, `fit_vi` first checks that Gaussian chart's held-out log-ratio standard deviation (`gaussian_holdout`, preserved across multi-basin atlas swaps). When $B_0$ passes the audit, unit-metric NUTS with dual-averaged step sizes (`max_treedepth = 7`, default 64 warmup + 128 sampling transitions per chain) follows curved ridges and skewed boundaries directly. When $d \ge 12$ and the Gaussian chart's held-out log-ratio SD exceeds $\max(1.45, 0.071\sqrt{d})$, freezing stale off-diagonal directions would pinch trajectories away from the pilot scale ([Post 14](../post-14-weftmc/weftmc-rewrite.qmd)), so `refinement_plan` switches to a diagonal frame (`diagonal_frame = True`, preconditioned by `B_0.marginal_scales()`) with transient diagonal metric adaptation and records `RefinementHealth` (`reflected_steps`, `min E-BFMI`, `depth_cap`, and `flagged_chains`) in `diagnostics["ensemble_refinement"]`.
 
 ```{r}
 #| label: fig-psis-se-recovery
@@ -458,9 +492,13 @@ p_abl <- ggplot(ab_ref, aes(x = stage_lbl, y = pass_acc_pct, fill = suite_lbl)) 
 pm_ok <- subset(pm_sr, !is.na(weftvi_rmse_z) & !is.na(sr_rmse_z))
 pm_ok$w_clip <- pmin(pmax(pm_ok$weftvi_rmse_z, 1e-3), 25.0)
 pm_ok$s_clip <- pmin(pmax(pm_ok$sr_rmse_z, 1e-3), 25.0)
+pm_clean <- subset(pm_ok, regime == "zero_div")
+pm_div   <- subset(pm_ok, regime == "divergent")
+clean_tag <- sprintf("Zero divergences (%d/%d AccOK)", sum(as.logical(pm_clean$sr_pass_acc)), nrow(pm_clean))
+div_tag   <- sprintf("Divergent in Stan/Nutpie (%d/%d AccOK)", sum(as.logical(pm_div$sr_pass_acc)), nrow(pm_div))
 pm_ok$reg_lbl <- factor(
-  ifelse(pm_ok$regime == "divergent", "Divergent in Stan/Nutpie (13/20 AccOK)", "Zero divergences (87/96 AccOK)"),
-  levels = c("Zero divergences (87/96 AccOK)", "Divergent in Stan/Nutpie (13/20 AccOK)")
+  ifelse(pm_ok$regime == "divergent", div_tag, clean_tag),
+  levels = c(clean_tag, div_tag)
 )
 
 p_scat <- ggplot(pm_ok, aes(x = w_clip, y = s_clip, color = reg_lbl, shape = reg_lbl)) +
@@ -537,9 +575,175 @@ disp_sr <- data.frame(
 kable(disp_sr, row.names = FALSE, align = c("l", "l", "r", "r", "r", "r", "r"))
 ```
 
-In @fig-sr-weftvi-corpus and @tbl-sr-weftvi-ablation, strict accuracy (`RMSE |z| <= 0.10` and `SD MAE <= 5%`) on PosteriorDB ($n = 58$) climbs across the four zero-MCMC stages from `21/58` (`36.2%`) for the single-chart baseline proposal to `34/58` (`58.6%`) after PSIS-SIR resampling, `48/58` (`82.8%`) after cone-safe localization, blow-up/Woodbury/SAS warps, and the QMC atlas, and `55/58` (`94.8%`) after triggered forward-density latent AIS in `9.16 s` total (`0.054 s` median, `Med |z| = 0.0115`, `Med SE = 0.71%`). That includes all `51/51` zero-divergence models in `5.6 s` and `4/7` divergent models, among them centered `eight_schools` (`RMSE |z| = 0.058`, `SD MAE = 1.91%`, `0.12 s`) without rewriting the Stan code, running 25.1x faster than `Stan NUTS` (`229.6 s`), 10.7x faster than `Nutpie` (`98.4 s`), and 3.2x faster than `WeftMC 80x50` (`29.1 s`). On the 59 converged-reference Stan Discourse models (including `d_27271`, where `Nutpie` errored so it sits outside the 96 + 20 clean/divergent split and where `SR-WeftVI`, `Stan NUTS`, 4-chain `WeftMC`, and `WeftMC 80x50` all pass `AccOK`), `SR-WeftVI` completes `59/59` and lifts accuracy from `6/59` (`Stan ADVI`) and `20/59` (baseline `WeftVI`) to `46/59` (`78.0%`) in `37.3 s` (`0.093 s` median, `Med |z| = 0.0142`, `Med SE = 1.25%`), passing `9/13` divergent models in `9.5 s` (tying 4-chain `Nutpie`'s `9/13` in `26.4 s` while `Stan ADVI` and baseline `WeftVI` score `0/13`) and finishing `110/111` across all runnable Discourse models (`0` errors, `1` timeout at $d = 1{,}012$).
+In @fig-sr-weftvi-corpus and @tbl-sr-weftvi-ablation, strict accuracy (`RMSE |z| <= 0.10` and `SD MAE <= 5%`) on PosteriorDB ($n = 58$) climbs across the four zero-MCMC stages from `21/58` (`36.2%`) for the single-chart baseline proposal to `34/58` (`58.6%`) after PSIS-SIR resampling, `49/58` (`84.5%`) after cone-safe localization, blow-up/Woodbury/SAS warps (including 3-point multi-parent Rao–Blackwell blow-up), and the QMC atlas, and `55/58` (`94.8%`) after triggered forward-density latent AIS in `10.40 s` total (`0.071 s` median, `Med |z| = 0.0115`, `Med SE = 0.71%`). That includes all `51/51` zero-divergence models in `5.9 s` and `4/7` divergent models, among them centered `eight_schools` (`RMSE |z| = 0.0095`, `SD MAE = 0.76%`, `0.22 s`, PSIS $\hat{k} = 0.115$ and $\mathrm{ESS}/M = 90.6\%$ under `multiparent_blowup`) without rewriting the Stan code, running 22.1x faster than `Stan NUTS` (`229.6 s`), 9.5x faster than `Nutpie` (`98.4 s`), and 2.8x faster than `WeftMC 80x50` (`29.2 s`). On the 59 converged-reference Stan Discourse models (including `d_27271`, where `Nutpie` errored so it sits outside the 96 + 20 clean/divergent split and where `SR-WeftVI`, `Stan NUTS`, 4-chain `WeftMC`, and `WeftMC 80x50` all pass `AccOK`), `SR-WeftVI` completes `59/59` and lifts accuracy from `6/59` (`Stan ADVI`) and `20/59` (baseline `WeftVI`) to `36/59` (`61.0%`) on the pure chart and `47/59` (`79.7%`) final in `60.6 s` (`0.082 s` median, `Med |z| = 0.0142`, `Med SE = 1.25%`), rescuing the 204-dimensional latent-field hierarchy `d_10909` (`RMSE |z| = 0.028`, `SD MAE = 1.88%`), passing `9/13` divergent models in `17.6 s` (tying 4-chain `Nutpie`'s `9/13` in `26.4 s` while `Stan ADVI` and baseline `WeftVI` score `0/13`), and finishing `110/111` across all runnable Discourse models (`0` errors, `1` timeout at $d = 1{,}012$, `50/111` `AccOK`).
 
-Where does pure VI still break? Sixteen out of 117 reference benchmarks (3 of 58 in PosteriorDB, 13 of 59 on Stan Discourse). Five are non-Gaussian GP, spatial, or network latent fields (`gp_pois_regr`, `mcycle_gp`, `d_27908`, `d_10909`, `d_21004`, spanning $d = 13$ to $753$). Four are high-dimensional random-effects funnels or simplexes (`d_12032`, `d_15918`, `d_25017`, `d_24607`, from $d = 115$ up to $1{,}000$), and four are small multimodal mixtures or change-point models (`d_5334`, `d_8999`, `d_17799`, `d_17800`). The last three are two Cauchy-prior models with heavy weight tails (`d_31066` at $\hat{k} = 1.15$, plus the multivariate ODE `d_9066`) and one saturating elimination ODE (`one_comp_mm_elim_abs`). Running automatic Stan source reparameterization before refitting (`SR-WeftVI reparam`) does not rescue any of the sixteen (`55/58` and `44/59`, with the same `101/117` union), because their curvature lives in non-Gaussian latent fields, nonlinear ODE likelihood ridges, or multimodal surfaces rather than prior parameterizations; for those sixteen, you still need MCMC (`fit_vi(..., refine="auto")`, `sample_ensemble`, or `sample_stan` in [Post 14](../post-14-weftmc/weftmc-rewrite.qmd)).
+Where does pure VI still break? Fifteen out of 117 reference benchmarks (3 of 58 in PosteriorDB, 12 of 59 on Stan Discourse). Four are non-Gaussian GP, spatial, or `map_rect` latent fields (`gp_pois_regr`, `mcycle_gp`, `d_27908`, `d_21004`, spanning $d = 13$ to $753$). Four are high-dimensional random-effects funnels or simplexes (`d_12032` at $d = 115$, where `multiparent_blowup` brings `RMSE |z|` from `0.679` down to `0.103` and `SD MAE` from `53.1%` to `5.00%`, missing the `0.10` threshold by `0.003`, alongside `d_15918`, `d_25017`, and `d_24607` up to $d = 1{,}000$), and four are small multimodal mixtures or change-point models (`d_5334`, `d_8999`, `d_17799`, `d_17800`). The last three are two Cauchy-prior models with heavy weight tails (`d_31066` at $\hat{k} = 1.15$, plus the multivariate ODE `d_9066`) and one saturating elimination ODE (`one_comp_mm_elim_abs`). Running automatic Stan source reparameterization before refitting (`SR-WeftVI reparam`) lands at `55/58` and `45/59` with the same `102/117` union, because the remaining curvature lives in non-Gaussian latent fields, nonlinear ODE likelihood ridges, or multimodal surfaces rather than prior parameterizations; for those fifteen, you still need MCMC (`fit_vi(..., refine="auto")`, `sample_ensemble`, or `sample_stan` in [Post 14](../post-14-weftmc/weftmc-rewrite.qmd)).
+
+### 2.6 Unified VI Comparison Against Gold-Standard HMC
+
+How do full-batch and mini-batch variational methods stack up head-to-head when scored against the same gold-standard HMC reference moments? To compare mini-batch estimators (`Panel WAIVES`, `SVRG-Stein`, and `Mini-Batch SR-WeftVI`) on identical Stan programs alongside `Stan ADVI`, single-chart `Stein-IV`, full-batch `SR-WeftVI`, and 4-chain `Stan NUTS`, I evaluated two benchmark panels (@fig-unified-vi-hmc, @tbl-unified-vi-panel-a, and @tbl-unified-vi-panel-b):
+
+- **Panel A (47 exact-shardable corpus models, `unified-vi-panel-a.csv`).** Every PosteriorDB (10,000-draw gold HMC) and converged-reference Stan Discourse (16,000-draw reference HMC) model with $N \ge 100$ observations whose log posterior partitions across $K$ row shards with relative gradient error below $10^{-10}$ after subtracting $(K - 1)\log p(\theta)$ evaluated at $N = 0$. All mini-batch methods run for 16 epochs (`chains = 8` for WAIVES) with zero full-dataset optimization sweeps.
+- **Panel B (three clustered and scale-funnel logistic GLMMs, `unified-vi-panel-b.csv`).** Scored against 8,000-draw (`4 x 2,000`, `adapt_delta = 0.95..0.97`, $\max\widehat{R} \le 1.0029$) gold CmdStan 2.40.0 HMC runs: (1) `large_logistic_t35_d120` ($N = 12{,}000$, $d = 120$, 10 collinear predictors with Student-$t_{3.5}$ leverage coupled to 110 group intercepts so $\Sigma_{\mathrm{SG}} \ne P$), (2) `hier_funnel_glmm_d61` ($N = 4{,}000$, $d = 61$, $J = 50$ unequal-size groups under a centered `u ~ normal(0, tau)` prior with $\tau_{\mathrm{true}} = 0.08$), and (3) `sparse_funnel_glmm_d51` ($N = 800$, $d = 51$, $J = 45$ centered groups with $\tau_{\mathrm{true}} = 0.04$ where 35 groups have only two Bernoulli observations).
+
+```{r}
+#| label: fig-unified-vi-hmc
+#| fig-cap: 'Unified head-to-head comparison of standalone VI methods and 4-chain `Stan NUTS` against gold-standard HMC (`unified-vi-panel-a.csv`, `unified-vi-panel-b.csv`; 4,000 draws per method). Left: strict `AccOK` (`RMSE |z| <= 0.10`, `SD MAE <= 5%`) and coarse mean accuracy (`RMSE |z| <= 0.25`) across all 47 exact-shardable PosteriorDB and Stan Discourse models. Right: posterior mean error (`RMSE |z|`, log10 scale) across the three Panel B clustered and hierarchical funnel GLMMs.'
+#| fig-width: 11.4
+#| fig-height: 4.9
+#| warning: false
+#| message: false
+
+pa_u <- read.csv("unified-vi-panel-a.csv", stringsAsFactors = FALSE)
+pb_u <- read.csv("unified-vi-panel-b.csv", stringsAsFactors = FALSE, na.strings = "NA")
+
+pa_ord <- c(
+  "Stan ADVI",
+  "Panel WAIVES (8ch)",
+  "Mini-Batch SR-WeftVI (WAIVES)",
+  "SVRG-Stein",
+  "Mini-Batch SR-WeftVI (SVRG)",
+  "Stein-IV",
+  "SR-WeftVI",
+  "Stan NUTS (4x1000)"
+)
+pa_short <- c(
+  "Stan ADVI",
+  "Panel WAIVES (8ch)",
+  "MB SR-WeftVI (WAIVES)",
+  "SVRG-Stein",
+  "MB SR-WeftVI (SVRG)",
+  "Stein-IV (1 chart)",
+  "SR-WeftVI (full)",
+  "Stan NUTS (4x1000)"
+)
+pa_u$m_lbl <- factor(pa_short[match(pa_u$method, pa_ord)], levels = rev(pa_short))
+
+pa_long <- rbind(
+  data.frame(m_lbl = pa_u$m_lbl, metric = "Coarse mean (RMSE |z| <= 0.25)", cnt = pa_u$mean_ok_025, n_tot = pa_u$n_models),
+  data.frame(m_lbl = pa_u$m_lbl, metric = "Strict AccOK (|z| <= 0.10 & SD <= 5%)", cnt = pa_u$pass_acc, n_tot = pa_u$n_models)
+)
+pa_long$metric <- factor(
+  pa_long$metric,
+  levels = c("Coarse mean (RMSE |z| <= 0.25)", "Strict AccOK (|z| <= 0.10 & SD <= 5%)")
+)
+
+p_ua <- ggplot(pa_long, aes(x = 100 * cnt / n_tot, y = m_lbl, fill = metric)) +
+  geom_col(position = position_dodge(width = 0.72), width = 0.64) +
+  geom_text(
+    aes(label = sprintf("%d/%d", cnt, n_tot)),
+    position = position_dodge(width = 0.72),
+    hjust = -0.15,
+    size = 2.75,
+    fontface = "bold",
+    color = blog_colors$text
+  ) +
+  scale_x_continuous(limits = c(0, 118), breaks = seq(0, 100, 25), labels = function(x) paste0(x, "%")) +
+  scale_fill_manual(values = c(blog_colors$gold, blog_colors$teal), name = NULL) +
+  guides(fill = guide_legend(nrow = 2)) +
+  labs(
+    title = "Panel A: 47 Exact-Shardable Gold-HMC Models",
+    subtitle = "Mini-batch runs use 16 epochs; SR-WeftVI & VI use 0 s MCMC",
+    x = "Models passing threshold (%)",
+    y = NULL
+  ) +
+  theme_blog(base_size = 10.0)
+
+pb_keep <- c(
+  "Stan ADVI (meanfield)",
+  "Stan ADVI (fullrank)",
+  "Panel WAIVES (8ch)",
+  "Mini-Batch SR-WeftVI (WAIVES)",
+  "SVRG-Stein",
+  "Mini-Batch SR-WeftVI (SVRG)",
+  "Stein-IV",
+  "SR-WeftVI",
+  "Stan NUTS (4x1000)"
+)
+pb_short <- c(
+  "ADVI (meanfield)",
+  "ADVI (fullrank)",
+  "Panel WAIVES (8ch)",
+  "MB SR-WeftVI (WAIVES)",
+  "SVRG-Stein",
+  "MB SR-WeftVI (SVRG)",
+  "Stein-IV (1 chart)",
+  "SR-WeftVI (full)",
+  "Stan NUTS (4x1000)"
+)
+pb_sub <- subset(pb_u, method %in% pb_keep)
+pb_sub$m_lbl <- factor(pb_short[match(pb_sub$method, pb_keep)], levels = rev(pb_short))
+pb_sub$case_lbl <- factor(
+  pb_sub$case,
+  levels = c("large_logistic_t35_d120", "hier_funnel_glmm_d61", "sparse_funnel_glmm_d51"),
+  labels = c("Collinear t3.5 (N=12k, d=120)", "Hier Funnel (N=4k, d=61)", "Sparse Funnel (N=800, d=51)")
+)
+
+p_ub <- ggplot(pb_sub, aes(x = rmse_z, y = m_lbl, color = case_lbl, shape = case_lbl)) +
+  geom_vline(xintercept = 0.10, linetype = "dashed", color = blog_colors$teal, linewidth = 0.55) +
+  geom_point(size = 2.9, position = position_dodge(width = 0.42)) +
+  scale_x_log10(
+    limits = c(0.005, 1.5),
+    breaks = c(0.01, 0.03, 0.10, 0.30, 1.0),
+    labels = c("0.01", "0.03", "0.10", "0.30", "1.0")
+  ) +
+  scale_color_manual(values = c(blog_colors$blue, blog_colors$purple, blog_colors$red), name = NULL) +
+  scale_shape_manual(values = c(16, 17, 15), name = NULL) +
+  guides(color = guide_legend(nrow = 2), shape = guide_legend(nrow = 2)) +
+  labs(
+    title = "Panel B: GLMMs vs 8,000-Draw Gold HMC",
+    subtitle = "Dashed line marks strict RMSE |z| <= 0.10 SD cutoff",
+    x = "Posterior mean RMSE |z| (log10 scale)",
+    y = NULL
+  ) +
+  theme_blog(base_size = 10.0)
+
+(p_ua | p_ub) & theme(legend.position = "bottom")
+```
+
+```{r}
+#| label: tbl-unified-vi-panel-a
+#| tbl-cap: 'Panel A summary across 47 exact-shardable PosteriorDB and Stan Discourse models (`unified-vi-panel-a.csv`).'
+#| warning: false
+#| message: false
+
+pa_tab <- pa_u[match(pa_ord, pa_u$method), ]
+disp_pa <- data.frame(
+  `Panel A Method (47 models)` = pa_tab$method,
+  OK = sprintf("%d/%d", pa_tab$n_ok, pa_tab$n_models),
+  `Strict AccOK` = sprintf("%d/%d (%.1f%%)", pa_tab$pass_acc, pa_tab$n_models, pa_tab$pass_acc_pct),
+  `|z| <= 0.25` = sprintf("%d/%d", pa_tab$mean_ok_025, pa_tab$n_models),
+  `Total (s)` = sprintf("%.2f", pa_tab$sum_sec),
+  `Med (s)` = sprintf("%.3f", pa_tab$med_sec),
+  `Med |z|` = sprintf("%.4f", pa_tab$med_rmse_z),
+  `Med SD MAE` = sprintf("%.2f%%", pa_tab$med_se_mae_pct),
+  check.names = FALSE
+)
+kable(disp_pa, row.names = FALSE, align = c("l", "r", "r", "r", "r", "r", "r", "r"))
+```
+
+```{r}
+#| label: tbl-unified-vi-panel-b
+#| tbl-cap: 'Panel B results across three clustered and centered-funnel logistic GLMMs scored against 8,000-draw gold CmdStan HMC (`unified-vi-panel-b.csv`).'
+#| warning: false
+#| message: false
+
+pb_ord_cases <- c("large_logistic_t35_d120", "hier_funnel_glmm_d61", "sparse_funnel_glmm_d51")
+pb_tab <- pb_sub[order(match(pb_sub$case, pb_ord_cases), match(pb_sub$method, pb_keep)), ]
+disp_pb <- data.frame(
+  `Panel B Model` = as.character(pb_tab$case_lbl),
+  Method = pb_tab$method,
+  `Wall (s)` = sprintf("%.3f", pb_tab$sec),
+  `RMSE |z|` = sprintf("%.4f", pb_tab$rmse_z),
+  `SD MAE` = sprintf("%.2f%%", pb_tab$se_mae_pct),
+  AccOK = ifelse(as.logical(pb_tab$pass_acc), "Pass", "—"),
+  Chart = ifelse(is.na(pb_tab$transport), "—", pb_tab$transport),
+  check.names = FALSE
+)
+kable(disp_pb, row.names = FALSE, align = c("l", "l", "r", "r", "r", "c", "l"))
+```
+
+Two regimes stand out in @fig-unified-vi-hmc, @tbl-unified-vi-panel-a, and @tbl-unified-vi-panel-b. Whenever full-dataset evaluations fit comfortably in memory ($N \le 12{,}573$ across Panel A), full-batch `Stein-IV` (`37/47` `AccOK` in `5.80 s`, `0.035 s` median) and `SR-WeftVI` (`44/47` = `93.6%` `AccOK` in `9.55 s`, `0.079 s` median, `Med |z| = 0.0116`, `Med SD MAE = 0.68%`, 21.4x faster than `Stan NUTS` at `204.7 s`) dominate both `Stan ADVI` (`0/47` `AccOK` in `17.5 s`) and 16-epoch mini-batch estimators, because unstandardized corpus predictors (`earnings`, `kidiq`, `sblrc`) span $10^4\times$ coordinate scales that full-batch L-BFGS resolves in a few dozen exact gradient calls. Within the 16-epoch subsampled budget, pairing stochastic IV with `fit_sr_vi(MiniBatchTarget)` improves both mini-batch estimators substantially: on Panel A, `Mini-Batch SR-WeftVI (WAIVES)` lifts `Panel WAIVES (8ch)` from `1/47` to `5/47` `AccOK` (`10/47` to `18/47` at `|z| <= 0.25`) while cutting median `RMSE |z|` 3.35x (`1.981` to `0.591`), and `Mini-Batch SR-WeftVI (SVRG)` triples `SVRG-Stein` strict accuracy from `4/47` (`8.5%`) to `12/47` (`25.5%`). On Panel B, `Mini-Batch SR-WeftVI (WAIVES)` cuts `Panel WAIVES` posterior mean error on `large_logistic_t35_d120` ($N = 12{,}000$, $d = 120$) from `0.207` to `0.0988` in `0.293 s` (98x faster than 4-chain `Stan NUTS` at `28.7 s`), while on the sparse-group centered funnel `sparse_funnel_glmm_d51` ($N = 800$, $d = 51$, $\tau_{\mathrm{true}} = 0.04$), where single-chart `Stein-IV` (`|z| = 0.122`, `SD MAE = 7.15%`) and both `Stan ADVI` variants fail, shared-batch `multiparent_blowup` cuts mini-batch `RMSE |z|` more than fourfold (`0.975 -> 0.223` for WAIVES and `0.978 -> 0.232` for SVRG) and full-batch `SR-WeftVI` is the sole pure-VI method to pass strict `AccOK` (`RMSE |z| = 0.0146`, `SD MAE = 1.21%` in `0.822 s`).
 
 ## 3. How `weftmc.diagnose` Diagnoses Parameterizations Without Running MCMC
 
