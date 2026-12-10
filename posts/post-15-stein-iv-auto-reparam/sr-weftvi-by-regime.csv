@@ -1,7 +1,7 @@
 suite,regime,n_models,variant,sum_vi_sec,sum_mcmc_sec,sum_total_sec,med_total_sec,pass_mix,pass_mcmc,pass_acc,pass_mix_and_acc
 posteriordb_58,zero_div_both,51,Stan ADVI,15.41,0.0,15.41,0.2034,0,0,2,0
 posteriordb_58,zero_div_both,51,WeftVI,3.86,0.0,3.86,0.0213,0,0,21,0
-posteriordb_58,zero_div_both,51,SR-WeftVI,5.9,0.0,5.9,0.0635,0,0,51,0
+posteriordb_58,zero_div_both,51,SR-WeftVI,4.23,0.0,4.23,0.0415,0,0,51,0
 posteriordb_58,zero_div_both,51,Stan NUTS,0.0,195.14,195.14,0.881,50,48,51,50
 posteriordb_58,zero_div_both,51,Nutpie,0.0,79.94,79.94,0.3251,45,45,51,45
 posteriordb_58,zero_div_both,51,WeftMC,0.0,38.42,38.42,0.2181,50,50,50,50
@@ -9,7 +9,7 @@ posteriordb_58,zero_div_both,51,WeftMC + WeftVI,6.25,31.99,38.23,0.2404,51,51,51
 posteriordb_58,zero_div_both,51,WeftMC 80x50,5.6,6.98,12.58,0.0699,51,51,51,51
 posteriordb_58,divergent,7,Stan ADVI,3.21,0.0,3.21,0.2921,0,0,0,0
 posteriordb_58,divergent,7,WeftVI,1.37,0.0,1.37,0.0287,0,0,0,0
-posteriordb_58,divergent,7,SR-WeftVI,4.5,0.0,4.5,0.294,0,0,4,0
+posteriordb_58,divergent,7,SR-WeftVI,4.58,0.0,4.58,0.2532,0,0,4,0
 posteriordb_58,divergent,7,Stan NUTS,0.0,34.5,34.5,1.2325,5,3,6,5
 posteriordb_58,divergent,7,Nutpie,0.0,18.5,18.5,0.5731,5,0,5,4
 posteriordb_58,divergent,7,WeftMC,0.0,44.19,44.19,2.0408,6,5,6,5
@@ -17,7 +17,7 @@ posteriordb_58,divergent,7,WeftMC + WeftVI,1.98,46.18,48.16,1.8643,5,3,5,4
 posteriordb_58,divergent,7,WeftMC 80x50,2.47,14.11,16.58,0.2999,3,3,5,3
 discourse_converged_59,zero_div_both,45,Stan ADVI,30.48,0.0,30.48,0.2684,0,0,6,0
 discourse_converged_59,zero_div_both,45,WeftVI,14.08,0.0,14.08,0.0163,0,0,20,0
-discourse_converged_59,zero_div_both,45,SR-WeftVI,40.58,0.0,40.58,0.0581,0,0,37,0
+discourse_converged_59,zero_div_both,45,SR-WeftVI,17.51,0.0,17.51,0.0461,0,0,39,0
 discourse_converged_59,zero_div_both,45,Stan NUTS,0.0,142.63,142.63,0.3134,43,43,43,41
 discourse_converged_59,zero_div_both,45,Nutpie,0.0,85.43,85.43,0.151,44,44,41,41
 discourse_converged_59,zero_div_both,45,WeftMC,0.0,139.41,139.41,0.2236,44,42,44,43
@@ -25,7 +25,7 @@ discourse_converged_59,zero_div_both,45,WeftMC + WeftVI,21.4,213.01,234.41,0.231
 discourse_converged_59,zero_div_both,45,WeftMC 80x50,21.73,53.11,74.84,0.1,40,40,43,39
 discourse_converged_59,divergent,13,Stan ADVI,10.77,0.0,10.77,0.2614,0,0,0,0
 discourse_converged_59,divergent,13,WeftVI,7.83,0.0,7.83,0.0308,0,0,0,0
-discourse_converged_59,divergent,13,SR-WeftVI,17.55,0.0,17.55,0.2621,0,0,9,0
+discourse_converged_59,divergent,13,SR-WeftVI,12.1,0.0,12.1,0.2477,0,0,11,0
 discourse_converged_59,divergent,13,Stan NUTS,0.0,125.22,125.22,0.4072,10,5,11,9
 discourse_converged_59,divergent,13,Nutpie,0.0,26.41,26.41,0.3104,6,1,9,6
 discourse_converged_59,divergent,13,WeftMC,0.0,114.04,114.04,0.3965,11,10,11,10
@@ -33,7 +33,7 @@ discourse_converged_59,divergent,13,WeftMC + WeftVI,11.21,72.62,83.83,0.4893,10,
 discourse_converged_59,divergent,13,WeftMC 80x50,11.2,38.36,49.57,0.3618,7,5,11,7
 discourse_converged_59,timeout_or_error,1,Stan ADVI,0.07,0.0,0.07,0.0673,0,0,0,0
 discourse_converged_59,timeout_or_error,1,WeftVI,0.97,0.0,0.97,0.969,0,0,0,0
-discourse_converged_59,timeout_or_error,1,SR-WeftVI,2.51,0.0,2.51,2.5141,0,0,1,0
+discourse_converged_59,timeout_or_error,1,SR-WeftVI,2.22,0.0,2.22,2.2178,0,0,1,0
 discourse_converged_59,timeout_or_error,1,Stan NUTS,0.0,0.58,0.58,0.5791,1,0,1,1
 discourse_converged_59,timeout_or_error,1,Nutpie,0.0,0.68,0.68,0.6777,0,0,0,0
 discourse_converged_59,timeout_or_error,1,WeftMC,0.0,0.79,0.79,0.7868,1,1,1,1
@@ -41,7 +41,7 @@ discourse_converged_59,timeout_or_error,1,WeftMC + WeftVI,1.68,0.79,2.47,2.4664,
 discourse_converged_59,timeout_or_error,1,WeftMC 80x50,2.2,0.46,2.66,2.6628,0,0,1,0
 discourse_all_111,zero_div_both,57,Stan ADVI,71.73,0.0,71.73,0.4332,0,0,6,0
 discourse_all_111,zero_div_both,57,WeftVI,53.73,0.0,53.73,0.0376,0,0,20,0
-discourse_all_111,zero_div_both,57,SR-WeftVI,124.54,0.0,124.54,0.2658,0,0,37,0
+discourse_all_111,zero_div_both,57,SR-WeftVI,65.37,0.0,65.37,0.1654,0,0,39,0
 discourse_all_111,zero_div_both,57,Stan NUTS,0.0,708.94,708.94,0.5952,47,47,44,41
 discourse_all_111,zero_div_both,57,Nutpie,0.0,446.52,446.52,0.3042,48,48,41,41
 discourse_all_111,zero_div_both,57,WeftMC,0.0,641.35,641.35,0.4112,49,47,44,43
@@ -49,7 +49,7 @@ discourse_all_111,zero_div_both,57,WeftMC + WeftVI,81.41,799.79,881.2,0.529,49,4
 discourse_all_111,zero_div_both,57,WeftMC 80x50,82.32,285.36,367.68,0.2558,46,45,43,39
 discourse_all_111,divergent,38,Stan ADVI,24.85,0.0,24.85,0.2749,0,0,1,0
 discourse_all_111,divergent,38,WeftVI,22.6,0.0,22.6,0.0586,0,0,1,0
-discourse_all_111,divergent,38,SR-WeftVI,69.66,0.0,69.66,0.3925,0,0,12,0
+discourse_all_111,divergent,38,SR-WeftVI,42.98,0.0,42.98,0.432,0,0,14,0
 discourse_all_111,divergent,38,Stan NUTS,0.0,296.94,296.94,1.4738,16,5,24,14
 discourse_all_111,divergent,38,Nutpie,0.0,130.25,130.25,0.8096,12,1,19,10
 discourse_all_111,divergent,38,WeftMC,0.0,625.73,625.73,3.2241,19,12,23,15
@@ -57,7 +57,7 @@ discourse_all_111,divergent,38,WeftMC + WeftVI,29.27,463.42,492.68,2.4322,20,10,
 discourse_all_111,divergent,38,WeftMC 80x50,24.25,220.91,245.16,1.5937,11,8,19,9
 discourse_all_111,timeout_or_error,16,Stan ADVI,196.77,0.0,196.77,2.2275,0,0,0,0
 discourse_all_111,timeout_or_error,16,WeftVI,62.43,0.0,62.43,0.9983,0,0,0,0
-discourse_all_111,timeout_or_error,16,SR-WeftVI,258.75,0.0,258.75,3.1136,0,0,1,0
+discourse_all_111,timeout_or_error,16,SR-WeftVI,110.94,0.0,110.94,1.8314,0,0,1,0
 discourse_all_111,timeout_or_error,16,Stan NUTS,0.0,1339.03,1339.03,120.0,1,0,1,1
 discourse_all_111,timeout_or_error,16,Nutpie,0.0,959.61,959.61,45.9423,0,0,0,0
 discourse_all_111,timeout_or_error,16,WeftMC,0.0,1179.1,1179.1,106.2466,2,1,1,1
