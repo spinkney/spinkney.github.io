@@ -1,75 +1,75 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://spinkney.github.io/quantile-reg-series.html</loc>
-    <lastmod>2026-12-10T11:34:56.387Z</lastmod>
-  </url>
-  <url>
     <loc>https://spinkney.github.io/index.html</loc>
-    <lastmod>2026-12-10T11:34:55.575Z</lastmod>
+    <lastmod>2026-12-10T14:22:02.319Z</lastmod>
   </url>
   <url>
     <loc>https://spinkney.github.io/posts/post-4-poincare-lca/poincare-lca.html</loc>
-    <lastmod>2026-12-10T11:34:56.363Z</lastmod>
-  </url>
-  <url>
-    <loc>https://spinkney.github.io/posts/post-11-corr-zeros-bakeoff/corr-zeros-bakeoff.html</loc>
-    <lastmod>2026-12-10T11:34:55.649Z</lastmod>
+    <lastmod>2026-12-10T14:22:03.022Z</lastmod>
   </url>
   <url>
     <loc>https://spinkney.github.io/posts/post-12-corr-bounds/corr-bounds.html</loc>
-    <lastmod>2026-12-10T11:34:55.652Z</lastmod>
+    <lastmod>2026-12-10T14:22:02.389Z</lastmod>
   </url>
   <url>
-    <loc>https://spinkney.github.io/posts/post-3-better-unit-vector/a-better-unit-vector.html</loc>
-    <lastmod>2026-12-10T11:34:56.330Z</lastmod>
-  </url>
-  <url>
-    <loc>https://spinkney.github.io/posts/post-2-quantile-reg-series/post-2-quantile-reg-part-II/quantile-reg-part-II.html</loc>
-    <lastmod>2026-12-10T11:34:56.329Z</lastmod>
+    <loc>https://spinkney.github.io/posts/post-11-corr-zeros-bakeoff/corr-zeros-bakeoff.html</loc>
+    <lastmod>2026-12-10T14:22:02.386Z</lastmod>
   </url>
   <url>
     <loc>https://spinkney.github.io/posts/post-2-quantile-reg-series/post-2-quantile-reg-part-III/quantile-reg-part-III.html</loc>
-    <lastmod>2026-12-10T11:34:56.330Z</lastmod>
+    <lastmod>2026-12-10T14:22:02.992Z</lastmod>
   </url>
   <url>
-    <loc>https://spinkney.github.io/about.html</loc>
-    <lastmod>2026-12-10T11:34:55.556Z</lastmod>
-  </url>
-  <url>
-    <loc>https://spinkney.github.io/COMMENTING.html</loc>
-    <lastmod>2026-12-10T11:34:55.496Z</lastmod>
+    <loc>https://spinkney.github.io/posts/post-3-better-unit-vector/a-better-unit-vector.html</loc>
+    <lastmod>2026-12-10T14:22:02.992Z</lastmod>
   </url>
   <url>
     <loc>https://spinkney.github.io/posts/post-1-vasciek/vasciek_post.html</loc>
-    <lastmod>2026-12-10T11:34:55.581Z</lastmod>
+    <lastmod>2026-12-10T14:22:02.324Z</lastmod>
   </url>
   <url>
-    <loc>https://spinkney.github.io/posts/post-2-quantile-reg-series/post-2-quantile-reg-part-I/quantile-reg.html</loc>
-    <lastmod>2026-12-10T11:34:56.315Z</lastmod>
-  </url>
-  <url>
-    <loc>https://spinkney.github.io/posts/post-5-compound-symmetric-block-toeplitz/compound-symmetric.html</loc>
-    <lastmod>2026-12-10T11:34:56.375Z</lastmod>
-  </url>
-  <url>
-    <loc>https://spinkney.github.io/posts/post-13-s2z-fisher-geometry/s2z-fisher-geometry.html</loc>
-    <lastmod>2026-12-10T11:34:55.655Z</lastmod>
-  </url>
-  <url>
-    <loc>https://spinkney.github.io/posts/post-15-stein-iv-auto-reparam/stein-iv-auto-reparam.html</loc>
-    <lastmod>2026-12-10T11:34:55.658Z</lastmod>
-  </url>
-  <url>
-    <loc>https://spinkney.github.io/posts/post-14-weftmc/weftmc-rewrite.html</loc>
-    <lastmod>2026-12-10T11:34:55.657Z</lastmod>
+    <loc>https://spinkney.github.io/about.html</loc>
+    <lastmod>2026-12-10T14:22:02.290Z</lastmod>
   </url>
   <url>
     <loc>https://spinkney.github.io/rss.html</loc>
-    <lastmod>2026-12-10T11:34:56.387Z</lastmod>
+    <lastmod>2026-12-10T14:22:03.044Z</lastmod>
+  </url>
+  <url>
+    <loc>https://spinkney.github.io/COMMENTING.html</loc>
+    <lastmod>2026-12-10T14:22:02.235Z</lastmod>
   </url>
   <url>
     <loc>https://spinkney.github.io/css/highlight/DIGESTS.html</loc>
-    <lastmod>2026-12-10T11:34:55.556Z</lastmod>
+    <lastmod>2026-12-10T14:22:02.290Z</lastmod>
+  </url>
+  <url>
+    <loc>https://spinkney.github.io/quantile-reg-series.html</loc>
+    <lastmod>2026-12-10T14:22:03.044Z</lastmod>
+  </url>
+  <url>
+    <loc>https://spinkney.github.io/posts/post-13-s2z-fisher-geometry/s2z-fisher-geometry.html</loc>
+    <lastmod>2026-12-10T14:22:02.391Z</lastmod>
+  </url>
+  <url>
+    <loc>https://spinkney.github.io/posts/post-2-quantile-reg-series/post-2-quantile-reg-part-I/quantile-reg.html</loc>
+    <lastmod>2026-12-10T14:22:02.978Z</lastmod>
+  </url>
+  <url>
+    <loc>https://spinkney.github.io/posts/post-2-quantile-reg-series/post-2-quantile-reg-part-II/quantile-reg-part-II.html</loc>
+    <lastmod>2026-12-10T14:22:02.990Z</lastmod>
+  </url>
+  <url>
+    <loc>https://spinkney.github.io/posts/post-14-weftmc/weftmc-rewrite.html</loc>
+    <lastmod>2026-12-10T14:22:02.394Z</lastmod>
+  </url>
+  <url>
+    <loc>https://spinkney.github.io/posts/post-5-compound-symmetric-block-toeplitz/compound-symmetric.html</loc>
+    <lastmod>2026-12-10T14:22:03.033Z</lastmod>
+  </url>
+  <url>
+    <loc>https://spinkney.github.io/posts/post-15-stein-iv-auto-reparam/stein-iv-auto-reparam.html</loc>
+    <lastmod>2026-12-10T14:22:02.395Z</lastmod>
   </url>
 </urlset>
