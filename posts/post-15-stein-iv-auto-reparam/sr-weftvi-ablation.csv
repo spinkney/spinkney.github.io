@@ -1,13 +1,13 @@
 suite,n_models,stage,n_ok,pass_acc,pass_acc_pct,sum_wall_sec,med_wall_sec,med_rmse_z,med_se_mae_pct
 posteriordb_58,58,baseline WeftVI proposal,58,21,36.2,5.73,0.0249,0.0584,8.204
 posteriordb_58,58,baseline WeftVI PSIS-SIR,58,34,58.6,5.73,0.0249,0.02561,1.574
-posteriordb_58,58,SR-WeftVI pure chart,58,49,84.5,8.81,0.0447,0.01429,1.034
-posteriordb_58,58,SR-WeftVI final,58,55,94.8,8.81,0.0447,0.01196,0.744
+posteriordb_58,58,SR-WeftVI pure chart,58,48,82.8,9.08,0.0336,0.01429,1.034
+posteriordb_58,58,SR-WeftVI final,58,57,98.3,9.08,0.0336,0.01207,0.744
 discourse_converged_59,59,baseline WeftVI proposal,59,20,33.9,23.7,0.0267,0.07812,11.188
 discourse_converged_59,59,baseline WeftVI PSIS-SIR,59,30,50.8,23.7,0.0267,0.04332,2.494
-discourse_converged_59,59,SR-WeftVI pure chart,59,35,59.3,31.83,0.0605,0.01541,1.86
-discourse_converged_59,59,SR-WeftVI final,59,51,86.4,31.83,0.0605,0.01419,1.245
+discourse_converged_59,59,SR-WeftVI pure chart,59,36,61.0,26.4,0.0591,0.01739,1.871
+discourse_converged_59,59,SR-WeftVI final,59,58,98.3,26.4,0.0591,0.01356,1.19
 discourse_all_111,111,baseline WeftVI proposal,111,21,18.9,156.4,0.0644,0.45898,28.529
 discourse_all_111,111,baseline WeftVI PSIS-SIR,111,32,28.8,156.4,0.0644,0.41014,31.502
-discourse_all_111,111,SR-WeftVI pure chart,111,37,33.3,219.28,0.3739,0.06665,7.941
-discourse_all_111,111,SR-WeftVI final,111,54,48.6,219.28,0.3739,0.03059,3.208
+discourse_all_111,111,SR-WeftVI pure chart,111,38,34.2,212.15,0.21,0.06665,7.941
+discourse_all_111,111,SR-WeftVI final,111,62,55.9,212.15,0.21,0.02717,2.283

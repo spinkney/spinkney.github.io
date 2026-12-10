@@ -6,8 +6,8 @@ large_logistic_t35_d120,12000,120,IW-WAIVES (8ch),0.0338,0.04923,9.04,FALSE,NA,N
 large_logistic_t35_d120,12000,120,Mini-Batch SR-WeftVI (IW-WAIVES),0.0931,0.06311,7.456,FALSE,1.492,affine,87.4,NA,NA
 large_logistic_t35_d120,12000,120,SVRG-Stein,0.0252,0.1046,7.865,FALSE,NA,NA,19.0,NA,NA
 large_logistic_t35_d120,12000,120,Mini-Batch SR-WeftVI (SVRG),0.0788,0.10579,8.533,FALSE,1.306,affine,71.3,NA,NA
-large_logistic_t35_d120,12000,120,Stein-IV,2.406,0.00893,4.47,TRUE,0.089,NA,NA,NA,NA
-large_logistic_t35_d120,12000,120,SR-WeftVI,2.969,0.01001,1.072,TRUE,0.089,affine,NA,NA,NA
+large_logistic_t35_d120,12000,120,Stein-IV,2.2743,0.00893,4.47,TRUE,0.089,NA,NA,NA,NA
+large_logistic_t35_d120,12000,120,SR-WeftVI,2.3161,0.01001,1.072,TRUE,0.089,affine,NA,NA,NA
 large_logistic_t35_d120,12000,120,Stan NUTS (4x1000),28.7134,0.01347,2.123,TRUE,NA,NA,NA,0,1.0053
 hier_funnel_glmm_d61,4000,61,Stan ADVI (meanfield),0.3066,0.22071,15.71,FALSE,NA,NA,NA,NA,NA
 hier_funnel_glmm_d61,4000,61,Stan ADVI (fullrank),0.3755,0.06766,14.559,FALSE,NA,NA,NA,NA,NA
@@ -16,8 +16,8 @@ hier_funnel_glmm_d61,4000,61,IW-WAIVES (8ch),0.0125,0.09796,13.996,FALSE,NA,NA,2
 hier_funnel_glmm_d61,4000,61,Mini-Batch SR-WeftVI (IW-WAIVES),0.2586,0.09545,18.806,FALSE,1.76,multiparent_blowup,263.9,NA,NA
 hier_funnel_glmm_d61,4000,61,SVRG-Stein,0.011,0.2272,13.041,FALSE,NA,NA,21.1,NA,NA
 hier_funnel_glmm_d61,4000,61,Mini-Batch SR-WeftVI (SVRG),0.2262,0.21132,25.636,FALSE,1.225,multiparent_blowup,208.5,NA,NA
-hier_funnel_glmm_d61,4000,61,Stein-IV,0.4311,0.01199,4.17,TRUE,0.435,NA,NA,NA,NA
-hier_funnel_glmm_d61,4000,61,SR-WeftVI,0.8294,0.01475,1.225,TRUE,0.185,affine,NA,NA,NA
+hier_funnel_glmm_d61,4000,61,Stein-IV,0.3186,0.01199,4.17,TRUE,0.435,NA,NA,NA,NA
+hier_funnel_glmm_d61,4000,61,SR-WeftVI,0.7096,0.01475,1.225,TRUE,0.185,affine,NA,NA,NA
 hier_funnel_glmm_d61,4000,61,Stan NUTS (4x1000),5.1109,0.01377,1.604,TRUE,NA,NA,NA,0,1.0048
 sparse_funnel_glmm_d51,800,51,Stan ADVI (meanfield),0.2018,0.15079,13.527,FALSE,NA,NA,NA,NA,NA
 sparse_funnel_glmm_d51,800,51,Stan ADVI (fullrank),0.1125,0.15597,6.356,FALSE,NA,NA,NA,NA,NA
@@ -26,6 +26,6 @@ sparse_funnel_glmm_d51,800,51,IW-WAIVES (8ch),0.007,0.95496,51.071,FALSE,NA,NA,2
 sparse_funnel_glmm_d51,800,51,Mini-Batch SR-WeftVI (IW-WAIVES),0.1773,0.15991,15.735,FALSE,1.077,multiparent_blowup,422.9,NA,NA
 sparse_funnel_glmm_d51,800,51,SVRG-Stein,0.0046,1.24141,62.628,FALSE,NA,NA,20.0,NA,NA
 sparse_funnel_glmm_d51,800,51,Mini-Batch SR-WeftVI (SVRG),0.1245,0.24501,23.888,FALSE,1.853,multiparent_blowup,327.8,NA,NA
-sparse_funnel_glmm_d51,800,51,Stein-IV,0.109,0.11924,7.076,FALSE,0.957,NA,NA,NA,NA
-sparse_funnel_glmm_d51,800,51,SR-WeftVI,0.4197,0.01903,1.123,TRUE,0.035,multiparent_blowup,NA,NA,NA
+sparse_funnel_glmm_d51,800,51,Stein-IV,0.0928,0.11924,7.076,FALSE,0.957,NA,NA,NA,NA
+sparse_funnel_glmm_d51,800,51,SR-WeftVI,0.3571,0.01903,1.123,TRUE,0.035,multiparent_blowup,NA,NA,NA
 sparse_funnel_glmm_d51,800,51,Stan NUTS (4x1000),0.6291,0.01562,1.491,TRUE,NA,NA,NA,0,1.0057
