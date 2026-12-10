@@ -27,8 +27,8 @@
 <p>Despite module names like <code>stein_vi.hpp</code> and <code>SVRG-Stein</code>, WeftMC has nothing to do with Stein Variational Gradient Descent (SVGD) <span class="citation" data-cites="liu2016svgd">(Liu and Wang 2016)</span>, which pushes a cloud of interacting particles through a reproducing-kernel Hilbert space using pairwise kernel evaluations. WeftMC uses no kernel matrix and no interacting particle ensemble. The name refers to Charles Stein’s Gaussian integration-by-parts identity <span class="citation" data-cites="stein1981">(Stein 1981)</span>: for <img src="https://latex.codecogs.com/png.latex?x%20%5Csim%20%5Cmathcal%7BN%7D(m,%20%5CSigma)"> and a differentiable log density <img src="https://latex.codecogs.com/png.latex?%5Clog%20%5Cpi(x)"> whose boundary terms vanish at infinity,</p>
 <p><img src="https://latex.codecogs.com/png.latex?%0A%5Cmathbb%7BE%7D_%7Bx%20%5Csim%20%5Cmathcal%7BN%7D(m,%20%5CSigma)%7D%5C!%5Cleft%5B(x%20-%20m)%5C,%5Cnabla_x%20%5Clog%20%5Cpi(x)%5E%5Ctop%5Cright%5D%20=%20-I_d,%20%5Cqquad%20%5Cmathbb%7BE%7D_%7Bx%20%5Csim%20%5Cmathcal%7BN%7D(m,%20%5CSigma)%7D%5C!%5Cleft%5B-%5Cnabla_x%5E2%20%5Clog%20%5Cpi(x)%5Cright%5D%20=%20%5CSigma%5E%7B-1%7D.%0A"></p>
 <p>Fitting Gaussian variational approximations through this identity goes back to Opper and Archambeau <span class="citation" data-cites="opper2009">(Opper and Archambeau 2009)</span>, with recent score-based Gaussian methods including Gaussian Score Matching VI (GSM-VI) <span class="citation" data-cites="modi2023">(Modi et al. 2023)</span>, Batch and Match (BaM) <span class="citation" data-cites="cai2024">(Cai et al. 2024)</span>, and Fisher-divergence HMC preconditioning <span class="citation" data-cites="seyboldt2026">(Seyboldt et al. 2026)</span>. Several other pieces come straight from published work as well: quasi-Newton pilots and importance resampling follow Pathfinder <span class="citation" data-cites="zhang2022">(Zhang et al. 2022)</span>, Pareto-smoothed importance sampling (PSIS) tail shape diagnostics <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D"> follow <span class="citation" data-cites="yao2018">Yao et al. (2018)</span> and <span class="citation" data-cites="vehtari2024">Vehtari et al. (2024)</span>, weak-form bump test functions as instrumental variables for noisy SDEs come from Weak SINDy <span class="citation" data-cites="messenger2021wsindy">(Messenger and Bortz 2021)</span> and WAIVES <span class="citation" data-cites="ruzayqat2026waives">(Ruzayqat et al. 2026)</span>, algebraic blow-up of singular parameter cones and normal-crossing tail forms come from Watanabe’s singular learning theory <span class="citation" data-cites="watanabe2009">(Watanabe 2009)</span>, coordinate skewness and tail warps use the Sinh-Arcsinh family of Jones and Pewsey <span class="citation" data-cites="jones2009sas">(Jones and Pewsey 2009)</span>, and multi-chart importance pooling uses deterministic defensive mixtures <span class="citation" data-cites="owen2000is">(Owen and Zhou 2000)</span>.</p>
-<p>On top of those ingredients, WeftMC makes specific algorithmic choices for black-box Stan models. In the Gaussian pass (<code>Stein-IV</code>), each probe <img src="https://latex.codecogs.com/png.latex?u_k"> splits into an instrument <img src="https://latex.codecogs.com/png.latex?z_k"> and independent noise <img src="https://latex.codecogs.com/png.latex?%5Cvarepsilon_k"> so selecting a low-rank residual subspace <img src="https://latex.codecogs.com/png.latex?Q_k"> from <img src="https://latex.codecogs.com/png.latex?K%20%5Cll%20d"> probes does not bias residual diagonal precisions downward on the orthogonal complement. Forty-eight mirrored gradient evaluations then test log-curvature asymmetry across the mean to detect hierarchical scale parents at any dimension <img src="https://latex.codecogs.com/png.latex?d">, supplemented on multi-block centered hierarchies by 3-point per-block curvature differencing that separates likelihood curvature from additive exponential parent precisions to construct an <img src="https://latex.codecogs.com/png.latex?O(d)"> Rao–Blackwell blow-up pull-back. On large-<img src="https://latex.codecogs.com/png.latex?N"> mini-batch streams, WeftMC turns single-trajectory WAIVES into a short-horizon multi-chain panel IV across 8 to 16 dispersed SGD chains (avoiding the <img src="https://latex.codecogs.com/png.latex?%5CSigma_%7B%5Cmathrm%7BSG%7D%7D%20%5Cne%20P_w"> stationary-covariance bias of <span class="citation" data-cites="mandt2017sgd">Mandt et al. (2017)</span>), pairs replayable batches with two-fold cross-fitted <code>SVRG-Stein</code> <span class="citation" data-cites="johnson2013svrg">(Johnson and Zhang 2013)</span>, and extends <code>fit_sr_vi</code> to <code>MiniBatchTarget</code> through single-batch blow-up discovery, a pulled-back monotone sL-BFGS mode pilot, and anchor-plus-score linear control-variate PSIS-SIR.</p>
-<p>From that fitted <img src="https://latex.codecogs.com/png.latex?O(d%20%5Ccdot%20r)"> operator, <code>weftmc.fit_vi</code> (<code>refine="auto"</code>) gates short 4-chain C++17 NUTS trajectories on PSIS <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D%20%3E%200.5"> (running in the active chart or pulled-back blow-up coordinates, and falling back to a diagonal frame with transient metric adaptation when <img src="https://latex.codecogs.com/png.latex?d%20%5Cge%2012"> and the underlying Gaussian chart fails its held-out log-ratio dispersion audit), while strictly MCMC-free <code>SR-WeftVI</code> (<code>weftmc.fit_sr_vi</code>, <code>refine="never"</code>) combines L-BFGS funnel-neck arrest, blow-up versus Woodbury chart selection, Sinh-Arcsinh warps, a Sobol QMC chart atlas, and forward-density latent adaptive importance sampling to pass <code>102/117</code> (<code>87.2%</code>) reference benchmarks in <code>71.0 s</code> (<code>0.071 s</code> and <code>0.082 s</code> medians) with zero MCMC transitions (heading posterior tables with <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D">, proposal-pool ESS, and distinct-draw counts and raising <code>WeftDiagnosticWarning</code> whenever <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D%20%3E%200.7">). Finally, <code>weftmc.diagnose</code> reads closed-form variance-inflation ratios <img src="https://latex.codecogs.com/png.latex?%5Crho_j">, Stan-source-calibrated and per-element centering weights <img src="https://latex.codecogs.com/png.latex?%5Chat%7B%5Clambda%7D_g">, and nonlinear link lever arms off <img src="https://latex.codecogs.com/png.latex?B_0"> in <img src="https://latex.codecogs.com/png.latex?O(d%20%5Ccdot%20r)"> operations, and <code>weftmc.reparameterize_stan</code> rewrites Stan 2.36+ <code>parameters</code> blocks with exact <code>jacobian +=</code> reconstructions in <code>transformed parameters</code> while leaving <code>model</code> untouched. Sections 2, 3, and 4 go through each part in turn.</p>
+<p>On top of those ingredients, WeftMC makes specific algorithmic choices for black-box Stan models. In the Gaussian pass (<code>Stein-IV</code>), each probe <img src="https://latex.codecogs.com/png.latex?u_k"> splits into an instrument <img src="https://latex.codecogs.com/png.latex?z_k"> and independent noise <img src="https://latex.codecogs.com/png.latex?%5Cvarepsilon_k"> so selecting a low-rank residual subspace <img src="https://latex.codecogs.com/png.latex?Q_k"> from <img src="https://latex.codecogs.com/png.latex?K%20%5Cll%20d"> probes does not bias residual diagonal precisions downward on the orthogonal complement. Forty-eight mirrored gradient evaluations then test log-curvature asymmetry across the mean to detect hierarchical scale parents at any dimension <img src="https://latex.codecogs.com/png.latex?d">, supplemented on multi-block centered hierarchies by 3-point per-block curvature differencing that separates likelihood curvature from additive exponential parent precisions to construct an <img src="https://latex.codecogs.com/png.latex?O(d)"> Rao–Blackwell blow-up pull-back. On large-<img src="https://latex.codecogs.com/png.latex?N"> mini-batch streams, WeftMC turns single-trajectory WAIVES into a short-horizon multi-chain panel IV across 8 to 16 dispersed SGD chains (avoiding the <img src="https://latex.codecogs.com/png.latex?%5CSigma_%7B%5Cmathrm%7BSG%7D%7D%20%5Cne%20P_w"> stationary-covariance bias of <span class="citation" data-cites="mandt2017sgd">Mandt et al. (2017)</span>), reweights lagged antithetic micro-burst windows by control-variate importance weights (<code>IW-WAIVES</code>) to de-bias skewed means and tail covariance without leaking mini-batch gradient noise, pairs replayable batches with two-fold cross-fitted <code>SVRG-Stein</code> <span class="citation" data-cites="johnson2013svrg">(Johnson and Zhang 2013)</span>, and extends <code>fit_sr_vi</code> to <code>MiniBatchTarget</code> through single-batch blow-up discovery, pulled-back monotone sL-BFGS and <img src="https://latex.codecogs.com/png.latex?d%20%5Cle%2024"> shared-subsample Hessian preconditioning, and Sobol QMC control-variate PSIS.</p>
+<p>From that fitted <img src="https://latex.codecogs.com/png.latex?O(d%20%5Ccdot%20r)"> operator, <code>weftmc.fit_vi</code> (<code>refine="auto"</code>) gates short 4-chain C++17 NUTS trajectories on PSIS <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D%20%3E%200.5"> (running in the active chart or pulled-back blow-up coordinates, and falling back to a diagonal frame with transient metric adaptation when <img src="https://latex.codecogs.com/png.latex?d%20%5Cge%2012"> and the underlying Gaussian chart fails its held-out log-ratio dispersion audit), while strictly MCMC-free <code>SR-WeftVI</code> (<code>weftmc.fit_sr_vi</code>, <code>refine="never"</code>) combines L-BFGS funnel-neck arrest, blow-up versus Woodbury chart selection, Sinh-Arcsinh warps, a Sobol QMC chart atlas, and forward-density latent adaptive importance sampling to complete all <code>169/169</code> corpus models and pass <code>106/117</code> (<code>90.6%</code>) reference benchmarks in <code>40.6 s</code> (<code>0.045 s</code> and <code>0.060 s</code> medians) with zero MCMC transitions (heading posterior tables with <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D">, proposal-pool ESS, and distinct-draw counts and raising <code>WeftDiagnosticWarning</code> whenever <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D%20%3E%200.7">). Finally, <code>weftmc.diagnose</code> reads closed-form variance-inflation ratios <img src="https://latex.codecogs.com/png.latex?%5Crho_j">, Stan-source-calibrated and per-element centering weights <img src="https://latex.codecogs.com/png.latex?%5Chat%7B%5Clambda%7D_g">, and nonlinear link lever arms off <img src="https://latex.codecogs.com/png.latex?B_0"> in <img src="https://latex.codecogs.com/png.latex?O(d%20%5Ccdot%20r)"> operations, and <code>weftmc.reparameterize_stan</code> rewrites Stan 2.36+ <code>parameters</code> blocks with exact <code>jacobian +=</code> reconstructions in <code>transformed parameters</code> while leaving <code>model</code> untouched. Sections 2, 3, and 4 go through each part in turn.</p>
 </section>
 <section id="inside-weftmc.fit_vi-and-fit_sr_vi-stein-iv-precision-funnel-transports-mini-batch-iv-and-singularity-resolved-pure-vi" class="level2">
 <h2 class="anchored" data-anchor-id="inside-weftmc.fit_vi-and-fit_sr_vi-stein-iv-precision-funnel-transports-mini-batch-iv-and-singularity-resolved-pure-vi">2. Inside <code>weftmc.fit_vi</code> and <code>fit_sr_vi</code>: Stein-IV Precision, Funnel Transports, Mini-Batch IV, and Singularity-Resolved Pure VI</h2>
@@ -876,31 +876,32 @@ Table&nbsp;1: Low-rank + diagonal Stein-IV recovery on conditioned rank-16-plus-
 <p><img src="https://latex.codecogs.com/png.latex?%0Ad_%7Bp,%20j%7D%20=%20%5Cfrac%7B1%7D%7B2%7D%5Cleft%5B%5Clog%5Csqrt%7B%5Cbigl(z_%7Bp,%20j%7D%5C,g_%7Bz,%20p,%20j%7D%5E+%5Cbigr)%5E2%20+%20%5Cepsilon%5E2%7D%20-%20%5Clog%5Csqrt%7B%5Cbigl((-z_%7Bp,%20j%7D)%5C,g_%7Bz,%20p,%20j%7D%5E-%5Cbigr)%5E2%20+%20%5Cepsilon%5E2%7D%5Cright%5D,%20%5Cqquad%20%5Cepsilon%20=%200.05.%0A"></p>
 <p>For any symmetric density in whitened space (Gaussian, Student-<img src="https://latex.codecogs.com/png.latex?t">, or symmetric logistic), the directional virial terms at <img src="https://latex.codecogs.com/png.latex?+z_p"> and <img src="https://latex.codecogs.com/png.latex?-z_p"> have identical distributions, so <img src="https://latex.codecogs.com/png.latex?d_%7Bp,%20j%7D"> has mean zero. Under a hierarchical funnel <img src="https://latex.codecogs.com/png.latex?%5Ctilde%7Bz%7D_j%20=%20e%5E%7B%5Cfrac%7B1%7D%7B2%7D%20c_%7Bj%20a%7D%20z_a%7D%20z_j">, flipping <img src="https://latex.codecogs.com/png.latex?z_p%20%5Cmapsto%20-z_p"> flips the sign of the parent displacement <img src="https://latex.codecogs.com/png.latex?z_%7Bp,%20a%7D">, multiplying conditional precision along child <img src="https://latex.codecogs.com/png.latex?j"> at <img src="https://latex.codecogs.com/png.latex?+z_p"> and dividing it at <img src="https://latex.codecogs.com/png.latex?-z_p">. Greedy orthogonalized regression of active child columns <img src="https://latex.codecogs.com/png.latex?d_%7B:,%20j%7D"> on candidate parent coordinates <img src="https://latex.codecogs.com/png.latex?z_%7B:,%20a%7D"> picks out up to <img src="https://latex.codecogs.com/png.latex?%5Cmin(%5Cmax(r,%204),%208)"> scale parents <img src="https://latex.codecogs.com/png.latex?S_%7B%5Cmathrm%7Bparents%7D%7D"> and their modulated children <img src="https://latex.codecogs.com/png.latex?S_%7B%5Cmathrm%7Bfibers%7D%7D"> at any dimension <img src="https://latex.codecogs.com/png.latex?d"> within that fixed 48-gradient budget.</p>
 <p>When scale parents and modulated children are found, WeftMC decouples the parent columns in <img src="https://latex.codecogs.com/png.latex?B_0"> so parents precede children cleanly, then fits a triangular hierarchical transport with per-parent shift and skewness and a parent-to-child scale matrix <img src="https://latex.codecogs.com/png.latex?C%20%5Cin%20%5Cmathbb%7BR%7D%5E%7B%7CS_%7B%5Cmathrm%7Bfibers%7D%7D%7C%20%5Ctimes%20%7CS_%7B%5Cmathrm%7Bparents%7D%7D%7C%7D"> via proximal L-BFGS in <img src="https://latex.codecogs.com/png.latex?O(d%20%5Ccdot%20r)"> operations. When no scale parent appears yet non-Gaussian score residuals remain, WeftMC fits a coupled nonlinear warp inside the top singular subspace of <img src="https://latex.codecogs.com/png.latex?g_%7Bz,%20p%7D%5E%5Cpm%20%5Cmp%20z_p"> (skipping cross-coordinate coupling at <img src="https://latex.codecogs.com/png.latex?d%20%5Cge%2064"> if baseline log-ratio dispersion exceeds <img src="https://latex.codecogs.com/png.latex?1.85">). Either nonlinear map replaces the affine Gaussian <img src="https://latex.codecogs.com/png.latex?(m,%20B_0)"> only if held-out reverse KL improves on independent draws; if importance weights still collapse (<img src="https://latex.codecogs.com/png.latex?%5Cwidehat%7B%5Cmathrm%7BESS%7D%7D_%7B%5Cmathrm%7BPSIS%7D%7D/M%20%3C%200.02">), <code>fit_vi</code> drops off-diagonal low-rank terms and falls back to a diagonal Gaussian around <img src="https://latex.codecogs.com/png.latex?m">.</p>
-<p>On centered multi-block hierarchies where several scale parents or unequal group likelihood precisions act on the same latent block (<code>eight_schools_centered</code>, <code>d_10909</code>, <code>d_12032</code>), a single mirrored pass around an already neck-biased mode can leave <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D%20%3E%200.35">. Whenever the primary C++ fit finishes under 12 seconds with <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D%20%3E%200.50"> (or without an active C++ blow-up at <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D%20%3E%200.35"> or <img src="https://latex.codecogs.com/png.latex?%5Cwidehat%7B%5Cmathrm%7BESS%7D%7D/M%20%3C%200.35">), <code>blowup.py</code> probes candidate unconstrained child blocks <img src="https://latex.codecogs.com/png.latex?B"> (<img src="https://latex.codecogs.com/png.latex?%7CB%7C%20%5Cge%203">, excluding coupled constrained manifolds such as <code>sum_to_zero_vector</code>, <code>simplex</code>, or <code>cholesky_factor_corr</code> whose unconstrained and constrained element counts differ) by 3-point diagonal curvature differencing. Under an additive partial-precision hierarchy, child <img src="https://latex.codecogs.com/png.latex?j%20%5Cin%20B"> has conditional diagonal precision</p>
+<p>On centered multi-block hierarchies where several scale parents or unequal group likelihood precisions act on the same latent block (<code>eight_schools_centered</code>, <code>d_10909</code>, <code>d_12032</code>), a single mirrored pass around an already neck-biased mode can leave <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D%20%3E%200.35">. For <img src="https://latex.codecogs.com/png.latex?d%20%5Cle%20600">, whenever the primary C++ fit finishes with <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D%20%3E%200.50"> (or without an active C++ blow-up at <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D%20%3E%200.35"> or <img src="https://latex.codecogs.com/png.latex?%5Cwidehat%7B%5Cmathrm%7BESS%7D%7D/M%20%3C%200.35">, probing before base AIS whenever initial <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D%20%3E%200.85"> so 4,096+ AIS evaluations are skipped once a pull-back clears <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D_%7B%5Cmathrm%7Bpb%7D%7D%20%5Cle%200.60"> and <img src="https://latex.codecogs.com/png.latex?%5Cwidehat%7B%5Cmathrm%7BESS%7D%7D/M%20%5Cge%200.05">), <code>blowup.py</code> probes candidate unconstrained child blocks <img src="https://latex.codecogs.com/png.latex?B"> (<img src="https://latex.codecogs.com/png.latex?%7CB%7C%20%5Cge%203">, excluding coupled constrained manifolds such as <code>sum_to_zero_vector</code>, <code>simplex</code>, <code>corr_matrix</code>, or <code>cholesky_factor_corr</code>) by 3-point diagonal curvature differencing. Under an additive partial-precision hierarchy, child <img src="https://latex.codecogs.com/png.latex?j%20%5Cin%20B"> has conditional diagonal precision</p>
 <p><img src="https://latex.codecogs.com/png.latex?%0AH_j(v)%20=%20-%5Cfrac%7B%5Cpartial%5E2%20%5Clog%5Cpi%7D%7B%5Cpartial%20q_j%5E2%7D(v)%20=%20w_%7B0,%20j%7D%20+%20%5Csum_%7Bp%20%5Cin%20%5Cmathcal%7BP%7D%7D%20c_%7Bp,%20j%7D%5C,%20e%5E%7B%5Calpha_%7Bp,%20j%7D%20v_p%7D,%0A"></p>
 <p>where <img src="https://latex.codecogs.com/png.latex?w_%7B0,%20j%7D%20%5Cge%200"> is the likelihood precision of group <img src="https://latex.codecogs.com/png.latex?j"> and <img src="https://latex.codecogs.com/png.latex?%5Calpha_%7Bp,%20j%7D%20%5Cin%20%5C%7B-2,%20-1,%20+1,%20+2%5C%7D"> is the discrete log-precision exponent of scale parent <img src="https://latex.codecogs.com/png.latex?p"> (<img src="https://latex.codecogs.com/png.latex?%5Calpha%20=%20-2"> for <code>normal(mu, exp(v_p))</code>, <img src="https://latex.codecogs.com/png.latex?%5Calpha%20=%20+1"> for log-precision parameterizations). Evaluating block-simultaneous central differences along <img src="https://latex.codecogs.com/png.latex?q_B"> at three parent shifts <img src="https://latex.codecogs.com/png.latex?%5CDelta%20v_p%20%5Cin%20%5C%7B-1,%200,%20+1%5C%7D"> cancels <img src="https://latex.codecogs.com/png.latex?w_%7B0,%20j%7D"> and all unperturbed parents out of <img src="https://latex.codecogs.com/png.latex?%5CDelta_+%20=%20H_j(v_%7Bp,%200%7D%20+%201)%20-%20H_j(v_%7Bp,%200%7D)"> and <img src="https://latex.codecogs.com/png.latex?%5CDelta_-%20=%20H_j(v_%7Bp,%200%7D)%20-%20H_j(v_%7Bp,%200%7D%20-%201)">, recovering the exponent and prior scale in closed form:</p>
 <p><img src="https://latex.codecogs.com/png.latex?%0A%5Chat%7B%5Calpha%7D_%7Bp,%20j%7D%20=%20%5Coperatorname%7Bsnap%7D%5C!%5Cleft(%5Clog%5Cfrac%7B%5CDelta_+%7D%7B%5CDelta_-%7D,%5C;%20%5C%7B-2,%20-1,%20+1,%20+2%5C%7D%5Cright),%20%5Cqquad%20%5Chat%7Bc%7D_%7Bp,%20j%7D%20=%20%5Cfrac%7B%5CDelta_+%7D%7B%5Cbigl(e%5E%7B%5Chat%7B%5Calpha%7D_%7Bp,%20j%7D%7D%20-%201%5Cbigr)%5C,e%5E%7B%5Chat%7B%5Calpha%7D_%7Bp,%20j%7D%20v_%7Bp,%200%7D%7D%7D.%0A"></p>
 <p>Requiring strict second-difference convexity (<img src="https://latex.codecogs.com/png.latex?%5CDelta_+%20+%20%5CDelta_-%20%3E%200">) and snapping residual <img src="https://latex.codecogs.com/png.latex?%7C%5Clog(%5CDelta_+/%5CDelta_-)%20-%20%5Chat%7B%5Calpha%7D_%7Bp,%20j%7D%7C%20%5Cle%200.45"> across at least 60% of the block rejects symmetric correlation couplings, after which <img src="https://latex.codecogs.com/png.latex?w_%7B0,%20j%7D%20=%20%5Cmax%5Cbigl(0,%5C,%20H_j(v_0)%20-%20%5Csum_p%20%5Chat%7Bc%7D_%7Bp,%20j%7D%20e%5E%7B%5Chat%7B%5Calpha%7D_%7Bp,%20j%7D%20v_%7Bp,%200%7D%7D%5Cbigr)"> and one cross-derivative probe per scalar block extracts linear hyper-mean couplings <img src="https://latex.codecogs.com/png.latex?M_p">. The resulting <img src="https://latex.codecogs.com/png.latex?O(d)"> block-triangular Rao–Blackwell pull-back (<code>MultiParentPulledBackTarget</code>),</p>
 <p><img src="https://latex.codecogs.com/png.latex?%0A%5Cmathrm%7Bprec%7D_j(%5Cxi)%20=%20w_%7B0,%20j%7D%20+%20%5Cepsilon%20+%20%5Csum_%7Bp%20%5Cin%20%5Cmathcal%7BP%7D%7D%20%5Chat%7Bc%7D_%7Bp,%20j%7D%5C,%20e%5E%7Bu_%7B%5Cmathrm%7Beff%7D%7D(%5Chat%7B%5Calpha%7D_%7Bp,%20j%7D%20%5Cxi_p)%7D,%20%5Cqquad%20q_j(%5Cxi)%20=%20%5Cmu_%7B%5Cmathrm%7Bpost%7D,%20j%7D(%5Cxi)%20+%20%5Cfrac%7B%5Cxi_j%7D%7B%5Csqrt%7B%5Cmathrm%7Bprec%7D_j(%5Cxi)%7D%7D,%0A"></p>
-<p>with <img src="https://latex.codecogs.com/png.latex?%5Cmu_%7B%5Cmathrm%7Bpost%7D,%20j%7D(%5Cxi)%20=%20%5Cbigl(a_%7B0,%20j%7D%20+%20%5Csum_p%20%5Chat%7Bc%7D_%7Bp,%20j%7D%20e%5E%7Bu_%7B%5Cmathrm%7Beff%7D%7D(%5Chat%7B%5Calpha%7D_%7Bp,%20j%7D%20%5Cxi_p)%7D%20%5Cmu_%7Bp,%20j%7D(%5Cxi_%7B%5Cmathrm%7Bhm%7D%7D)%5Cbigr)%20/%20%5Cmathrm%7Bprec%7D_j(%5Cxi)"> and smooth <img src="https://latex.codecogs.com/png.latex?%5Ctanh"> saturation <img src="https://latex.codecogs.com/png.latex?u_%7B%5Cmathrm%7Beff%7D%7D"> beyond <img src="https://latex.codecogs.com/png.latex?%7C%5Calpha%20%5Cxi_p%7C%20=%2014">, adds <img src="https://latex.codecogs.com/png.latex?-%5Ctfrac%7B1%7D%7B2%7D%5Csum_%7Bj%20%5Cin%20%5Cmathcal%7BC%7D%7D%20%5Clog%20%5Cmathrm%7Bprec%7D_j(%5Cxi)"> from its Jacobian determinant directly onto <img src="https://latex.codecogs.com/png.latex?%5Clog%5Cpi(q(%5Cxi))">, cancelling the <img src="https://latex.codecogs.com/png.latex?+%5Ctfrac%7B1%7D%7B2%7D%5Csum_j%20%5Clog%20%5Cmathrm%7Bprec%7D_j"> centered-prior singularity before L-BFGS and Stein-IV refit in <img src="https://latex.codecogs.com/png.latex?%5Cxi">-space. To prevent diagonal pull-backs from degrading non-centered dense-covariance blocks (such as phylogenetic Cholesky priors <code>Lcov * z_1</code>), WeftMC accepts the pulled-back fit only when <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D_%7B%5Cmathrm%7Bpb%7D%7D%20%5Cle%200.75">, held-out evidence improves (or <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D_%7B%5Cmathrm%7Bpb%7D%7D%20%3C%20%5Chat%7Bk%7D_%7B%5Cmathrm%7Bbase%7D%7D%20-%200.08">), and neither <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D"> nor ESS degrades whenever the primary chart already has <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D_%7B%5Cmathrm%7Bbase%7D%7D%20%5Cle%200.60">.</p>
+<p>with <img src="https://latex.codecogs.com/png.latex?%5Cmu_%7B%5Cmathrm%7Bpost%7D,%20j%7D(%5Cxi)%20=%20%5Cbigl(a_%7B0,%20j%7D%20+%20%5Csum_p%20%5Chat%7Bc%7D_%7Bp,%20j%7D%20e%5E%7Bu_%7B%5Cmathrm%7Beff%7D%7D(%5Chat%7B%5Calpha%7D_%7Bp,%20j%7D%20%5Cxi_p)%7D%20%5Cmu_%7Bp,%20j%7D(%5Cxi_%7B%5Cmathrm%7Bhm%7D%7D)%5Cbigr)%20/%20%5Cmathrm%7Bprec%7D_j(%5Cxi)"> and smooth <img src="https://latex.codecogs.com/png.latex?%5Ctanh"> saturation <img src="https://latex.codecogs.com/png.latex?u_%7B%5Cmathrm%7Beff%7D%7D"> beyond <img src="https://latex.codecogs.com/png.latex?%7C%5Calpha%20%5Cxi_p%7C%20=%2014">, adds <img src="https://latex.codecogs.com/png.latex?-%5Ctfrac%7B1%7D%7B2%7D%5Csum_%7Bj%20%5Cin%20%5Cmathcal%7BC%7D%7D%20%5Clog%20%5Cmathrm%7Bprec%7D_j(%5Cxi)"> from its Jacobian determinant directly onto <img src="https://latex.codecogs.com/png.latex?%5Clog%5Cpi(q(%5Cxi))">, cancelling the <img src="https://latex.codecogs.com/png.latex?+%5Ctfrac%7B1%7D%7B2%7D%5Csum_j%20%5Clog%20%5Cmathrm%7Bprec%7D_j"> centered-prior singularity before L-BFGS and Stein-IV refit in <img src="https://latex.codecogs.com/png.latex?%5Cxi">-space. To prevent diagonal pull-backs from degrading non-centered dense-covariance blocks (such as phylogenetic Cholesky priors <code>Lcov * z_1</code>), WeftMC runs base AIS before comparing whenever <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D_%7B%5Cmathrm%7Bpb%7D%7D%20%3E%200.60"> or <img src="https://latex.codecogs.com/png.latex?%5Cwidehat%7B%5Cmathrm%7BESS%7D%7D_%7B%5Cmathrm%7Bpb%7D%7D/M%20%3C%200.05">, and accepts the pulled-back fit only when <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D_%7B%5Cmathrm%7Bpb%7D%7D%20%5Cle%200.75"> (or, under <code>refine="never"</code> when <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D_%7B%5Cmathrm%7Bbase%7D%7D%20%3E%201.0">, <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D_%7B%5Cmathrm%7Bpb%7D%7D%20%5Cle%20%5Cmin(1.05,%20%5Chat%7Bk%7D_%7B%5Cmathrm%7Bbase%7D%7D%20-%200.25)"> with <img src="https://latex.codecogs.com/png.latex?%3E%202%5Ctext%7B%20nats%7D"> trimmed-ELBO gain), held-out evidence improves (or <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D_%7B%5Cmathrm%7Bpb%7D%7D%20%3C%20%5Chat%7Bk%7D_%7B%5Cmathrm%7Bbase%7D%7D%20-%200.08">), and neither <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D"> nor ESS degrades whenever the primary chart already has <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D_%7B%5Cmathrm%7Bbase%7D%7D%20%5Cle%200.60">.</p>
 </section>
-<section id="mini-batch-score-matching-panel-waives-cross-fitted-svrg-stein-and-mini-batch-fit_sr_vi" class="level3">
-<h3 class="anchored" data-anchor-id="mini-batch-score-matching-panel-waives-cross-fitted-svrg-stein-and-mini-batch-fit_sr_vi">2.3 Mini-Batch Score Matching: Panel WAIVES, Cross-Fitted SVRG-Stein, and Mini-Batch <code>fit_sr_vi</code></h3>
+<section id="mini-batch-score-matching-panel-waives-lagged-iw-waives-cross-fitted-svrg-stein-and-mini-batch-fit_sr_vi" class="level3">
+<h3 class="anchored" data-anchor-id="mini-batch-score-matching-panel-waives-lagged-iw-waives-cross-fitted-svrg-stein-and-mini-batch-fit_sr_vi">2.3 Mini-Batch Score Matching: Panel WAIVES, Lagged IW-WAIVES, Cross-Fitted SVRG-Stein, and Mini-Batch <code>fit_sr_vi</code></h3>
 <p>On large datasets where full likelihood sweeps are expensive, substituting a mini-batch score <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bg%7D_%7B%5Cmathcal%7BB%7D%7D(x)%20=%20%5Cnabla_x%20%5Clog%20p(x)%20+%20%5Cfrac%7BN%7D%7B%7C%5Cmathcal%7BB%7D%7C%7D%5Csum_%7Bi%20%5Cin%20%5Cmathcal%7BB%7D%7D%20%5Cnabla_x%20%5Clog%20p(y_i%20%5Cmid%20x)"> breaks naive score matching for two reasons. First, constant-step SGD iterates <span class="citation" data-cites="mandt2017sgd">(Mandt et al. 2017)</span> have stationary covariance satisfying <img src="https://latex.codecogs.com/png.latex?P%20%5CSigma_%7B%5Cmathrm%7BSGD%7D%7D%20+%20%5CSigma_%7B%5Cmathrm%7BSGD%7D%7D%20P%20%5Cpropto%20%5CSigma_%7B%5Cmathrm%7BSG%7D%7D">, which equals <img src="https://latex.codecogs.com/png.latex?P%5E%7B-1%7D"> only when gradient noise aligns with Fisher curvature (<img src="https://latex.codecogs.com/png.latex?%5CSigma_%7B%5Cmathrm%7BSG%7D%7D%20%5Cpropto%20P">); under misspecification, heavy-tailed leverage, or hierarchical priors where prior precision dominates likelihood noise, <img src="https://latex.codecogs.com/png.latex?%5CSigma_%7B%5Cmathrm%7BSG%7D%7D%20%5Cne%20P"> inflates noisy coordinates and pinches latent blocks. Second, regressing noisy scores <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bg%7D_t"> directly on stochastic iterate positions <img src="https://latex.codecogs.com/png.latex?x_t"> introduces errors-in-variables bias because <img src="https://latex.codecogs.com/png.latex?x_t"> accumulates past mini-batch noise, while outer products <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bg%7D_t%20%5Chat%7Bg%7D_t%5E%5Ctop"> add <img src="https://latex.codecogs.com/png.latex?%5CSigma_%7B%5Cmathrm%7BSG%7D%7D"> onto <img src="https://latex.codecogs.com/png.latex?P%5E2">.</p>
 <p>When no full-data pass is affordable, <code>Panel WAIVES</code> (<code>method="waives"</code>) adapts the continuous-time SDE estimator of Ruzayqat, Bortz, and Dukić <span class="citation" data-cites="ruzayqat2026waives">(Ruzayqat et al. 2026)</span> (built on Weak SINDy <span class="citation" data-cites="messenger2021wsindy">(Messenger and Bortz 2021)</span>) from a single long trajectory into a short-horizon panel IV across <img src="https://latex.codecogs.com/png.latex?C%20%5Cin%20%5C%7B8,%2016%5C%7D"> dispersed chains around a <code>StableAdamW</code> warm-up mode <span class="citation" data-cites="wortsman2023stableadamw">(Wortsman et al. 2023)</span>. Along each chain <img src="https://latex.codecogs.com/png.latex?(x_%7Bc,%20t%7D,%20%5Chat%7Bg%7D_%7Bc,%20t%7D)">, states and scores are convolved with compactly supported bump weights <img src="https://latex.codecogs.com/png.latex?%5Cphi(%5Ctau)%20%5Cpropto%20%5Cexp(-1%20/%20(1%20-%20%5Ctau%5E2))"> on <img src="https://latex.codecogs.com/png.latex?%5Ctau%20%5Cin%20(-1,%201)"> over disjoint windows of length <img src="https://latex.codecogs.com/png.latex?L%20=%208"> separated by a gap of <img src="https://latex.codecogs.com/png.latex?g%20=%202"> steps. Filtered displacements <img src="https://latex.codecogs.com/png.latex?z_%7Bc,%20w%7D%5E%7B%5Cmathrm%7Bpast%7D%7D"> from the earlier window depend only on mini-batches up to <img src="https://latex.codecogs.com/png.latex?t_w%20-%20g">, while filtered scores <img src="https://latex.codecogs.com/png.latex?%5Ctilde%7Bg%7D_%7Bc,%20w%7D%5E%7B%5Cmathrm%7Bcurr%7D%7D"> in the later window draw fresh mini-batches from <img src="https://latex.codecogs.com/png.latex?t_w"> onward, so their mini-batch errors are independent:</p>
 <p><img src="https://latex.codecogs.com/png.latex?%0A%5Cmathbb%7BE%7D%5C!%5Cleft%5BZ_%7B%5Cmathrm%7Binst%7D%7D%5E%5Ctop%20G_%7B%5Cmathrm%7Bcurr%7D%7D%5Cright%5D%20=%20%5Cmathbb%7BE%7D%5C!%5Cleft%5BZ_%7B%5Cmathrm%7Binst%7D%7D%5E%5Ctop%20%5Cbar%7BG%7D_%7B%5Cmathrm%7Btrue%7D%7D%5Cright%5D%20%5Capprox%20-%5Cmathbb%7BE%7D%5C!%5Cleft%5BZ_%7B%5Cmathrm%7Binst%7D%7D%5E%5Ctop%20%5CDelta%20X_%7B%5Cmathrm%7Bcurr%7D%7D%5Cright%5D%20P_w.%0A"></p>
 <p>That orthogonality cancels <img src="https://latex.codecogs.com/png.latex?%5CSigma_%7B%5Cmathrm%7BSG%7D%7D"> in expectation with zero full-dataset sweeps. Monitoring the minimum singular value of the subspace cross-moment matrix guards against weak-instrument variance blow-up <span class="citation" data-cites="cragg1993 staiger1997">(Cragg and Donald 1993; Staiger and Stock 1997)</span> through Tikhonov damping when conditioning drops. On the <img src="https://latex.codecogs.com/png.latex?N%20=%2040%7B,%7D000">, <img src="https://latex.codecogs.com/png.latex?d%20=%2060"> benchmark in <a href="../../posts/post-14-weftmc/weftmc-rewrite.html">Post 14</a>, <code>Panel WAIVES</code> reaches <img src="https://latex.codecogs.com/png.latex?%5Cmathrm%7BKL%7D(q%20%5C,%5C%7C%5C,%20%5Cpi)%20=%200.25"> against <img src="https://latex.codecogs.com/png.latex?24.78"> for uninstrumented <code>Panel OLS</code> on well-specified logistic regression (97x lower) and <img src="https://latex.codecogs.com/png.latex?0.27"> against <img src="https://latex.codecogs.com/png.latex?27.27"> under heteroskedastic Student-<img src="https://latex.codecogs.com/png.latex?t"> leverage (102x lower).</p>
+<p>Unweighted <code>Panel WAIVES</code> still averages local curvature along its dispersed SGD panel rather than integrating against <img src="https://latex.codecogs.com/png.latex?%5Cpi">, so heavy or asymmetric posterior tails bias both its mean and marginal variance. <strong>Lagged Importance-Weighted WAIVES</strong> (<code>IW-WAIVES</code>, <code>method="iw_waives"</code>) runs short 4-step micro-bursts from dispersed antithetic Student-<img src="https://latex.codecogs.com/png.latex?t_%5Cnu"> starts (<img src="https://latex.codecogs.com/png.latex?U%5E%7B%5Cmathrm%7Bpast%7D%7D"> at <img src="https://latex.codecogs.com/png.latex?t%20%5Cin%20%5C%7B0,%201%5C%7D">, <img src="https://latex.codecogs.com/png.latex?U%5E%7B%5Cmathrm%7Bcurr%7D%7D"> at <img src="https://latex.codecogs.com/png.latex?t%20%5Cin%20%5C%7B2,%203%5C%7D">), coupling each antithetic pair <img src="https://latex.codecogs.com/png.latex?(p,%20p%20+%20C/2)"> on the <em>same</em> mini-batch <img src="https://latex.codecogs.com/png.latex?%5Cmathcal%7BB%7D_t"> within a window while drawing independent mini-batch permutations across past and current windows and across a separate lagged log-density subsample <img src="https://latex.codecogs.com/png.latex?%5Cmathcal%7BS%7D_%7B%5Cmathrm%7Blag%7D%7D">. PSIS-smoothed and ESS-tempered lagged weights <img src="https://latex.codecogs.com/png.latex?w_k%20%5Cpropto%20%5Chat%7B%5Cpi%7D_%7B%5Cmathcal%7BS%7D_%7B%5Cmathrm%7Blag%7D%7D%7D(Q_k%5E%7B%5Cmathrm%7Bpast%7D%7D)%20/%20q_%7B%5Cmathrm%7Bpanel%7D%7D(U_k%5E%7B%5Cmathrm%7Bpast%7D%7D)"> are strictly independent of the current-window mini-batch noise, while pair-differencing <img src="https://latex.codecogs.com/png.latex?(G_%7Bp%7D%5E%7B%5Cmathrm%7Bcurr%7D%7D%20-%20G_%7Bp%20+%20C/2%7D%5E%7B%5Cmathrm%7Bcurr%7D%7D)/2"> cancels <img src="https://latex.codecogs.com/png.latex?O(%5Csqrt%7BN/%7C%5Cmathcal%7BB%7D%7C%7D)"> zero-order anchor gradient noise sample-by-sample under asymmetric pair weights <img src="https://latex.codecogs.com/png.latex?w_%7B%5Cmathrm%7Bpair%7D,%20p%7D%20=%20w_p%20+%20w_%7Bp%20+%20C/2%7D">, solving the exact target Stein moment <img src="https://latex.codecogs.com/png.latex?-%5Cmathbb%7BE%7D_%5Cpi%5B(X%20-%20%5Cmu)%5Cnabla%5Clog%5Cpi(X)%5E%5Ctop%5D%20=%20I_d"> across the tail and adding an antithetic-even score-residual skewness shift <img src="https://latex.codecogs.com/png.latex?%5Ctfrac%7B1%7D%7B2%7D(r_%7B%5Cmathrm%7Bng%7D,%20p%7D%20+%20r_%7B%5Cmathrm%7Bng%7D,%20p%20+%20C/2%7D)"> whose odd linear subsample-Hessian error cancels identically.</p>
 <p>When mini-batch indices can be replayed and two or three full-data anchor passes are affordable, <code>SVRG-Stein</code> (<code>method="svrg"</code>) computes a full-data Johnson–Zhang anchor gradient <img src="https://latex.codecogs.com/png.latex?%5Cbar%7Bg%7D(m)%20=%20%5Cnabla_x%20%5Clog%5Cpi(m)"> <span class="citation" data-cites="johnson2013svrg">(Johnson and Zhang 2013)</span> to center <img src="https://latex.codecogs.com/png.latex?m"> without bias, then evaluates mirrored probe pairs <img src="https://latex.codecogs.com/png.latex?m%20%5Cpm%20%5Cdelta_k"> on the same mini-batch <img src="https://latex.codecogs.com/png.latex?%5Cmathcal%7BB%7D_k">:</p>
 <p><img src="https://latex.codecogs.com/png.latex?%0A%5CDelta%20%5Chat%7Bg%7D_k%20=%20%5Cfrac%7B%5Chat%7Bg%7D_%7B%5Cmathcal%7BB%7D_k%7D(m%20+%20%5Cdelta_k)%20-%20%5Chat%7Bg%7D_%7B%5Cmathcal%7BB%7D_k%7D(m%20-%20%5Cdelta_k)%7D%7B2%7D.%0A"></p>
 <p>Sharing <img src="https://latex.codecogs.com/png.latex?%5Cmathcal%7BB%7D_k"> across <img src="https://latex.codecogs.com/png.latex?+%5Cdelta_k"> and <img src="https://latex.codecogs.com/png.latex?-%5Cdelta_k"> cancels both <img src="https://latex.codecogs.com/png.latex?%5Cbar%7Bg%7D(m)"> and the zero-order batch error <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bg%7D_%7B%5Cmathcal%7BB%7D_k%7D(m)%20-%20%5Cbar%7Bg%7D(m)">, leaving <img src="https://latex.codecogs.com/png.latex?O(%5C%7C%5Cdelta_k%5C%7C)"> curvature variation rather than <img src="https://latex.codecogs.com/png.latex?O(1)"> gradient noise. Splitting probe pairs into two equal folds (Fold A for subspace basis <img src="https://latex.codecogs.com/png.latex?Q">, Fold B for out-of-sample precision multipliers <img src="https://latex.codecogs.com/png.latex?%5Cbeta">) prevents subspace overfitting on finite batches.</p>
-<p>Calling <code>fit_sr_vi(mb_target)</code> (<code>transport="sr"</code>, <code>optimizer="slbfgs_adamw"</code>, <code>psis_mode="control_variate"</code>) combines either <code>Panel WAIVES</code> or <code>SVRG-Stein</code> with singularity resolution in three subsampled steps:</p>
+<p>Calling <code>fit_sr_vi(mb_target)</code> (<code>transport="sr"</code>, <code>optimizer="slbfgs_adamw"</code>, <code>psis_mode="control_variate"</code>, routing <code>method="waives"</code> to <code>IW-WAIVES</code>) layers four subsampled singularity-resolution and conditioning steps onto <code>IW-WAIVES</code> or <code>SVRG-Stein</code>, while catching out-of-domain boundary exceptions inside <code>MiniBatchTarget</code> as <img src="https://latex.codecogs.com/png.latex?(-%5Cinfty,%20%5Cmathrm%7BNaN%7D)"> so line searches step back cleanly:</p>
 <ol type="1">
-<li><strong>Single-batch blow-up discovery before optimization.</strong> On any fixed mini-batch <img src="https://latex.codecogs.com/png.latex?%5Cmathcal%7BB%7D">, the subsampled child curvature is <img src="https://latex.codecogs.com/png.latex?%5Chat%7BH%7D_%7B%5Cmathcal%7BB%7D,%20j%7D(v)%20=%20%5Chat%7Bw%7D_%7B%5Cmathcal%7BB%7D,%20j%7D%20+%20%5Csum_p%20c_%7Bp,%20j%7D%20e%5E%7B%5Calpha_%7Bp,%20j%7D%20v_p%7D"> because hierarchical prior terms do not scale with <img src="https://latex.codecogs.com/png.latex?%5Cmathcal%7BB%7D">. Differencing <img src="https://latex.codecogs.com/png.latex?%5Chat%7BH%7D_%7B%5Cmathcal%7BB%7D,%20j%7D(v_p%20+%201)%20-%20%5Chat%7BH%7D_%7B%5Cmathcal%7BB%7D,%20j%7D(v_p)"> on that single shared batch <img src="https://latex.codecogs.com/png.latex?%5Cmathcal%7BB%7D"> cancels the noisy batch likelihood curvature <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bw%7D_%7B%5Cmathcal%7BB%7D,%20j%7D"> identically, while a stratified pool of chunks estimates <img src="https://latex.codecogs.com/png.latex?(w_%7B0,%20j%7D,%20a_%7B0,%20j%7D)"> once (<img src="https://latex.codecogs.com/png.latex?N%20%5Cge%2016%20%7CB%7C_%7B%5Cmax%7D"> and <img src="https://latex.codecogs.com/png.latex?%7C%5Cmathcal%7BB%7D%7C%20%5Cge%20%7CB%7C_%7B%5Cmax%7D">). Discovering the pull-back before running mode optimization keeps the pilot out of the centered <img src="https://latex.codecogs.com/png.latex?-J%20v%20%5Cto%20+%5Cinfty"> throat.</li>
-<li><strong>Pulled-back monotone shared-batch sL-BFGS pilot.</strong> Before <code>StableAdamW</code> and <code>WAIVES</code>/<code>SVRG-Stein</code> run in <img src="https://latex.codecogs.com/png.latex?%5Cxi">-space, up to 64 monotone line-searched shared-batch L-BFGS steps (<code>max |s_k| &lt;= 2</code> per coordinate, freezing Rao–Blackwellized children at <img src="https://latex.codecogs.com/png.latex?%5Cxi_%7B%5Cmathrm%7Bchild%7D%7D%20=%200%20%5Cimplies%20q_%7B%5Cmathrm%7Bchild%7D%7D%20=%20%5Cmu_%7B%5Cmathrm%7Bpost%7D%7D(%5Cxi)"> and stopping early once <img src="https://latex.codecogs.com/png.latex?%5C%7C%5CDelta%20%5Cxi_k%5C%7C_%5Cinfty%20%3C%200.02">) move poorly scaled intercepts and regression coefficients onto the typical set without full-dataset passes.</li>
-<li><strong>Anchor-plus-score control-variate PSIS-SIR.</strong> Instead of spending <img src="https://latex.codecogs.com/png.latex?M%20=%201%7B,%7D024">–<img src="https://latex.codecogs.com/png.latex?2%7B,%7D048"> full-dataset passes to audit importance weights, WeftMC evaluates one full-data anchor <img src="https://latex.codecogs.com/png.latex?(%5Clog%5Cpi(m_%5Cxi),%20%5Cnabla%5Clog%5Cpi(m_%5Cxi))"> at the fitted mode <img src="https://latex.codecogs.com/png.latex?m_%5Cxi"> and scores all <img src="https://latex.codecogs.com/png.latex?M"> proposals across <img src="https://latex.codecogs.com/png.latex?k_%7B%5Cmathrm%7Bcv%7D%7D%20%5Cin%20%5B3,%206%5D"> shared mini-batches <img src="https://latex.codecogs.com/png.latex?%5Cmathcal%7BS%7D"> using the first-order control variate</li>
+<li><strong>Single-batch blow-up discovery before optimization.</strong> On any fixed mini-batch <img src="https://latex.codecogs.com/png.latex?%5Cmathcal%7BB%7D">, the subsampled child curvature is <img src="https://latex.codecogs.com/png.latex?%5Chat%7BH%7D_%7B%5Cmathcal%7BB%7D,%20j%7D(v)%20=%20%5Chat%7Bw%7D_%7B%5Cmathcal%7BB%7D,%20j%7D%20+%20%5Csum_p%20c_%7Bp,%20j%7D%20e%5E%7B%5Calpha_%7Bp,%20j%7D%20v_p%7D"> because hierarchical prior terms do not scale with <img src="https://latex.codecogs.com/png.latex?%5Cmathcal%7BB%7D">. Differencing <img src="https://latex.codecogs.com/png.latex?%5Chat%7BH%7D_%7B%5Cmathcal%7BB%7D,%20j%7D(v_p%20+%201)%20-%20%5Chat%7BH%7D_%7B%5Cmathcal%7BB%7D,%20j%7D(v_p)"> on that single shared batch <img src="https://latex.codecogs.com/png.latex?%5Cmathcal%7BB%7D"> cancels the noisy batch likelihood curvature <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bw%7D_%7B%5Cmathcal%7BB%7D,%20j%7D"> identically, while a stratified pool of chunks estimates <img src="https://latex.codecogs.com/png.latex?(w_%7B0,%20j%7D,%20a_%7B0,%20j%7D)"> once (<img src="https://latex.codecogs.com/png.latex?%7CB%7C_%7B%5Cmax%7D%20%5Cge%2012">, <img src="https://latex.codecogs.com/png.latex?N%20%5Cge%2016%20%7CB%7C_%7B%5Cmax%7D">, and <img src="https://latex.codecogs.com/png.latex?%7C%5Cmathcal%7BB%7D%7C%20%5Cge%20%7CB%7C_%7B%5Cmax%7D">). Discovering the pull-back before running mode optimization keeps the pilot out of the centered <img src="https://latex.codecogs.com/png.latex?-J%20v%20%5Cto%20+%5Cinfty"> throat.</li>
+<li><strong>Pulled-back monotone sL-BFGS pilot and <img src="https://latex.codecogs.com/png.latex?d%20%5Cle%2024"> shared-subsample Hessian preconditioning.</strong> Up to 64 monotone line-searched shared-batch L-BFGS steps with per-coordinate adaptive trust radii (<code>freeze_indices</code> locking Rao–Blackwellized children at <img src="https://latex.codecogs.com/png.latex?%5Cxi_%7B%5Cmathrm%7Bchild%7D%7D%20=%200%20%5Cimplies%20q_%7B%5Cmathrm%7Bchild%7D%7D%20=%20%5Cmu_%7B%5Cmathrm%7Bpost%7D%7D(%5Cxi)">) move unscaled intercepts and regression coefficients onto the typical set without full-dataset sweeps. For indexed targets with <img src="https://latex.codecogs.com/png.latex?d%20%5Cle%2024">, WeftMC then evaluates a noise-cancelled central-difference Hessian on a shared multi-batch subsample, factors it via dimensionless diagonal-correlation whitening (<code>_spd_precision_to_basis</code>, handling <img src="https://latex.codecogs.com/png.latex?10%5E%7B-5%7D"> to <img src="https://latex.codecogs.com/png.latex?10%5E5"> predictor scales and collinear ridges down to <img src="https://latex.codecogs.com/png.latex?10%5E%7B-7%7D">), polishes the exact-anchor mode by damped Newton steps, and preconditions <code>IW-WAIVES</code> directly inside that unit-conditioned basis.</li>
+<li><strong>Sobol QMC control-variate PSIS audit and chart emission.</strong> Instead of spending thousands of full-dataset passes to audit importance weights, WeftMC evaluates one full-data anchor <img src="https://latex.codecogs.com/png.latex?(%5Clog%5Cpi(m_%5Cxi),%20%5Cnabla%5Clog%5Cpi(m_%5Cxi))"> at the fitted mode <img src="https://latex.codecogs.com/png.latex?m_%5Cxi"> and scores a scrambled Sobol QMC pool (<img src="https://latex.codecogs.com/png.latex?M_%7B%5Cmathrm%7Bpool%7D%7D%20=%20512"> on scalar callbacks, <img src="https://latex.codecogs.com/png.latex?1%7B,%7D536"> on vectorized callbacks) across <img src="https://latex.codecogs.com/png.latex?k_%7B%5Cmathrm%7Bcv%7D%7D%20%5Cin%20%5B2,%206%5D"> shared mini-batches <img src="https://latex.codecogs.com/png.latex?%5Cmathcal%7BS%7D"> using the first-order control variate</li>
 </ol>
 <p><img src="https://latex.codecogs.com/png.latex?%0A%5Cwidehat%7B%5Clog%5Cpi%7D(%5Cxi)%20=%20%5Clog%5Cpi(m_%5Cxi)%20+%20%5CBigl(%5Cwidehat%7B%5Clog%5Cpi%7D_%7B%5Cmathcal%7BS%7D%7D(%5Cxi)%20-%20%5Cwidehat%7B%5Clog%5Cpi%7D_%7B%5Cmathcal%7BS%7D%7D(m_%5Cxi)%5CBigr)%20+%20%5CBigl(%5Cnabla%5Clog%5Cpi(m_%5Cxi)%20-%20%5Cnabla%5Cwidehat%7B%5Clog%5Cpi%7D_%7B%5Cmathcal%7BS%7D%7D(m_%5Cxi)%5CBigr)%5E%5Ctop%20(%5Cxi%20-%20m_%5Cxi),%0A"></p>
-<p>whose zero- and first-order subsample errors vanish around <img src="https://latex.codecogs.com/png.latex?m_%5Cxi">. When <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D_%7B%5Cmathrm%7Bcv%7D%7D%20%5Cle%200.70">, systematic importance resampling corrects skew and marginal variance; when <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D_%7B%5Cmathrm%7Bcv%7D%7D%20%3E%200.70">, WeftMC skips resampling and emits finite-MGF Gaussian chart draws <img src="https://latex.codecogs.com/png.latex?%5Cmathcal%7BN%7D(0,%20I_d)"> mapped through <code>forward_map</code> rather than heavy <img src="https://latex.codecogs.com/png.latex?t_5"> proposal tails whose exponential pushes <code>&lt;lower=0&gt;</code> scale parameters to infinity.</p>
+<p>whose zero- and first-order subsample errors vanish around <img src="https://latex.codecogs.com/png.latex?m_%5Cxi">. When <img src="https://latex.codecogs.com/png.latex?M_%7B%5Cmathrm%7Bpool%7D%7D"> covers the output budget (or vectorized/pulled-back ESS is high) at <img src="https://latex.codecogs.com/png.latex?0.25%20%3C%20%5Chat%7Bk%7D_%7B%5Cmathrm%7Bcv%7D%7D%20%5Cle%200.70">, ESS-tempered systematic importance resampling refines the draws; otherwise WeftMC emits full-resolution 4,000-draw Sobol QMC Gaussian chart draws mapped through <code>forward_map</code>, preserving the <code>IW-WAIVES</code> tail covariance and skewness shift without injecting 2-chunk subsampling noise or heavy <img src="https://latex.codecogs.com/png.latex?t">-proposal exponential overflow.</p>
 </section>
 <section id="psis-gated-c17-stein-chart-nuts-refinement" class="level3">
 <h3 class="anchored" data-anchor-id="psis-gated-c17-stein-chart-nuts-refinement">2.4 PSIS-Gated C++17 Stein-Chart NUTS Refinement</h3>
@@ -2138,7 +2139,7 @@ Table&nbsp;2: PSIS-gated C++17 Stein-chart and diagonal-frame NUTS refinement ac
 <p>Mirrored <img src="https://latex.codecogs.com/png.latex?%5Cpm%20z"> gradient probes compare log-curvature on opposite sides of the mean to find groups of parameters that share a scale parent in <img src="https://latex.codecogs.com/png.latex?O(d%20%5Ccdot%20r)"> operations. Those couplings define an algebraic blow-up of the funnel: near the neck the child parameters scale with the parent (<img src="https://latex.codecogs.com/png.latex?x_c%20%5Cpropto%20s_P(x_P)%20z_c"> as <img src="https://latex.codecogs.com/png.latex?s_P%20%5Cto%200">), in the bulk they anchor to the likelihood scale, and a softplus bridge interpolates between the two regimes. That blow-up chart is compared on held-out ELBO against a matrix-free low-rank Woodbury conditional map, <img src="https://latex.codecogs.com/png.latex?x_%7B-P%7D%20=%20m(x_P)%20+%20S(x_P)z_%7B-P%7D"> (where <img src="https://latex.codecogs.com/png.latex?S(x_P)"> applies the inverse square root of a diagonal-plus-low-rank conditional precision), keeping whichever chart scores higher. After whitening and blow-up, coordinate marginals have asymmetric log-generalized-gamma tails, <img src="https://latex.codecogs.com/png.latex?%7Cw%7C%5E%5Clambda%20%5Cexp(-%5Cbeta%7Cw%7C%5Ek)">, matching Watanabe’s normal-crossing form from singular learning theory <span class="citation" data-cites="watanabe2009">(Watanabe 2009)</span>, and per-coordinate Jones–Pewsey Sinh-Arcsinh warps <span class="citation" data-cites="jones2009sas">(Jones and Pewsey 2009)</span>,</p>
 <p><img src="https://latex.codecogs.com/png.latex?%0AT_%7B%5Cvarepsilon_j,%20%5Cdelta_j%7D(z_j)%20=%20%5Csinh%5C!%5Cleft(%5Cdelta_j%5E%7B-1%7D%5Cbigl(%5Coperatorname%7Basinh%7D(z_j)%20+%20%5Cvarepsilon_j%5Cbigr)%5Cright),%0A"></p>
 <p>fit the remaining skew and tail weight. Distinct basins within 8.5 nats of the top ELBO are kept as an atlas and evaluated with deterministic mixture importance sampling (DMIS) <span class="citation" data-cites="owen2000is">(Owen and Zhou 2000)</span> over scrambled Sobol QMC draws (or antithetic stratified draws once <img src="https://latex.codecogs.com/png.latex?d%20%3E%20256">).</p>
-<p>If the chart or atlas hits PSIS <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D%20%5Cle%200.35"> with <img src="https://latex.codecogs.com/png.latex?%5Cwidehat%7B%5Cmathrm%7BESS%7D%7D/M%20%5Cge%200.40">, <code>SR-WeftVI</code> returns on the spot without spending another evaluation. When it does not pass, <code>SR-WeftVI</code> runs two rounds of adaptive importance sampling (three on fast models with <img src="https://latex.codecogs.com/png.latex?d%20%5Cle%2048">) using forward log-density evaluations only (<code>score=False</code>, zero gradient calls). Multi-chart atlases shift draw quotas toward whichever modes carry the empirical posterior mass. Single-chart fits build a low-rank-plus-diagonal split-tail Sinh-Arcsinh proposal in latent space with separate left and right tail exponents, pool across rounds with DMIS balance weights, run PSIS smoothing, and pull the final sample via systematic importance resampling. To keep collapsed importance weights from passing as a usable posterior sample, <code>VariationalResult.reliability()</code> checks the final PSIS <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D"> against the <img src="https://latex.codecogs.com/png.latex?0.7"> threshold of <span class="citation" data-cites="vehtari2024">Vehtari et al. (2024)</span>: <code>fit_sr_vi</code> raises <code>WeftDiagnosticWarning</code> whenever <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D%20%3E%200.7">, and <code>format_posterior_table()</code> heads every unrefined summary with <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D">, proposal-pool ESS, and distinct-draw count (printing an explicit warning banner above the table when <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D%20%3E%200.7">, such as <code>k_hat=1.25, ESS=11.1 of 6048 proposals (0.2%), 346 distinct among 4000 draws</code> on the unguided Collatz funnel).</p>
+<p>If the chart or atlas hits PSIS <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D%20%5Cle%200.35"> with <img src="https://latex.codecogs.com/png.latex?%5Cwidehat%7B%5Cmathrm%7BESS%7D%7D/M%20%5Cge%200.40"> (or <img src="https://latex.codecogs.com/png.latex?d%20%5Cge%20128"> shows severe 1-particle collapse <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D%20%3E%201.35">, <img src="https://latex.codecogs.com/png.latex?%5Cwidehat%7B%5Cmathrm%7BESS%7D%7D%20%3C%2024">), <code>SR-WeftVI</code> skips adaptive importance sampling immediately. Otherwise <code>SR-WeftVI</code> runs two rounds of adaptive importance sampling (three on non-sensitivity models with <img src="https://latex.codecogs.com/png.latex?d%20%5Cle%2064">, with C++ Sinh-Arcsinh warps active up to <img src="https://latex.codecogs.com/png.latex?d%20%5Cle%2080">) using forward log-density evaluations only (<code>score=False</code>, zero gradient calls). Multi-chart atlases shift draw quotas toward whichever modes carry the empirical posterior mass. Single-chart fits build a full-rotation or low-rank-plus-diagonal split-tail Sinh-Arcsinh proposal in latent space with separate left and right tail exponents, pool across rounds with DMIS balance weights (dropping unadapted Round-0 draws when adapted proposals achieve higher per-draw ESS efficiency), run PSIS smoothing, and draw the final sample via <code>_draw_sir_for_vi</code> (ESS-tempering resampling weights when <img src="https://latex.codecogs.com/png.latex?%5Cwidehat%7B%5Cmathrm%7BESS%7D%7D%20%3C%20180">, or emitting QMC Gaussian chart draws under <img src="https://latex.codecogs.com/png.latex?d%20%5Cge%2032"> weight collapse, while keeping <code>result.psis</code> completely untempered). To keep collapsed importance weights from passing as a usable posterior sample, <code>VariationalResult.reliability()</code> checks the untempered PSIS <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D"> against the <img src="https://latex.codecogs.com/png.latex?0.7"> threshold of <span class="citation" data-cites="vehtari2024">Vehtari et al. (2024)</span>: <code>fit_sr_vi</code> raises <code>WeftDiagnosticWarning</code> whenever <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D%20%3E%200.7">, and <code>format_posterior_table()</code> heads every unrefined summary with <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D">, proposal-pool ESS, and distinct-draw count (printing an explicit warning banner above the table when <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D%20%3E%200.7">, such as <code>k_hat=1.25, ESS=11.1 of 6048 proposals (0.2%), 346 distinct among 4000 draws</code> on the unguided Collatz funnel).</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -3293,11 +3294,11 @@ Table&nbsp;3: Four-stage singularity-resolution ablation (<code>sr-weftvi-ablati
 <tr class="odd">
 <td style="text-align: left;">SR-WeftVI</td>
 <td style="text-align: left;">Pure VI (0 s MCMC)</td>
-<td style="text-align: right;">102/117 (87.2%)</td>
-<td style="text-align: right;">88/96</td>
-<td style="text-align: right;">13/20</td>
-<td style="text-align: right;">71.0 s</td>
-<td style="text-align: right;">46.5 s / 22.1 s</td>
+<td style="text-align: right;">106/117 (90.6%)</td>
+<td style="text-align: right;">90/96</td>
+<td style="text-align: right;">15/20</td>
+<td style="text-align: right;">40.6 s</td>
+<td style="text-align: right;">21.7 s / 16.7 s</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Stan NUTS</td>
@@ -3342,14 +3343,14 @@ Table&nbsp;3: Four-stage singularity-resolution ablation (<code>sr-weftvi-ablati
 </figure>
 </div>
 </div>
-<p>In Figure&nbsp;3 and Table&nbsp;3, strict accuracy (<code>RMSE |z| &lt;= 0.10</code> and <code>SD MAE &lt;= 5%</code>) on PosteriorDB (<img src="https://latex.codecogs.com/png.latex?n%20=%2058">) climbs across the four zero-MCMC stages from <code>21/58</code> (<code>36.2%</code>) for the single-chart baseline proposal to <code>34/58</code> (<code>58.6%</code>) after PSIS-SIR resampling, <code>49/58</code> (<code>84.5%</code>) after cone-safe localization, blow-up/Woodbury/SAS warps (including 3-point multi-parent Rao–Blackwell blow-up), and the QMC atlas, and <code>55/58</code> (<code>94.8%</code>) after triggered forward-density latent AIS in <code>10.40 s</code> total (<code>0.071 s</code> median, <code>Med |z| = 0.0115</code>, <code>Med SE = 0.71%</code>). That includes all <code>51/51</code> zero-divergence models in <code>5.9 s</code> and <code>4/7</code> divergent models, among them centered <code>eight_schools</code> (<code>RMSE |z| = 0.0095</code>, <code>SD MAE = 0.76%</code>, <code>0.22 s</code>, PSIS <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D%20=%200.115"> and <img src="https://latex.codecogs.com/png.latex?%5Cmathrm%7BESS%7D/M%20=%2090.6%5C%25"> under <code>multiparent_blowup</code>) without rewriting the Stan code, running 22.1x faster than <code>Stan NUTS</code> (<code>229.6 s</code>), 9.5x faster than <code>Nutpie</code> (<code>98.4 s</code>), and 2.8x faster than <code>WeftMC 80x50</code> (<code>29.2 s</code>). On the 59 converged-reference Stan Discourse models (including <code>d_27271</code>, where <code>Nutpie</code> errored so it sits outside the 96 + 20 clean/divergent split and where <code>SR-WeftVI</code>, <code>Stan NUTS</code>, 4-chain <code>WeftMC</code>, and <code>WeftMC 80x50</code> all pass <code>AccOK</code>), <code>SR-WeftVI</code> completes <code>59/59</code> and lifts accuracy from <code>6/59</code> (<code>Stan ADVI</code>) and <code>20/59</code> (baseline <code>WeftVI</code>) to <code>36/59</code> (<code>61.0%</code>) on the pure chart and <code>47/59</code> (<code>79.7%</code>) final in <code>60.6 s</code> (<code>0.082 s</code> median, <code>Med |z| = 0.0142</code>, <code>Med SE = 1.25%</code>), rescuing the 204-dimensional latent-field hierarchy <code>d_10909</code> (<code>RMSE |z| = 0.028</code>, <code>SD MAE = 1.88%</code>), passing <code>9/13</code> divergent models in <code>17.6 s</code> (tying 4-chain <code>Nutpie</code>’s <code>9/13</code> in <code>26.4 s</code> while <code>Stan ADVI</code> and baseline <code>WeftVI</code> score <code>0/13</code>), and finishing <code>110/111</code> across all runnable Discourse models (<code>0</code> errors, <code>1</code> timeout at <img src="https://latex.codecogs.com/png.latex?d%20=%201%7B,%7D012">, <code>50/111</code> <code>AccOK</code>).</p>
-<p>Where does pure VI still break? Fifteen out of 117 reference benchmarks (3 of 58 in PosteriorDB, 12 of 59 on Stan Discourse). Four are non-Gaussian GP, spatial, or <code>map_rect</code> latent fields (<code>gp_pois_regr</code>, <code>mcycle_gp</code>, <code>d_27908</code>, <code>d_21004</code>, spanning <img src="https://latex.codecogs.com/png.latex?d%20=%2013"> to <img src="https://latex.codecogs.com/png.latex?753">). Four are high-dimensional random-effects funnels or simplexes (<code>d_12032</code> at <img src="https://latex.codecogs.com/png.latex?d%20=%20115">, where <code>multiparent_blowup</code> brings <code>RMSE |z|</code> from <code>0.679</code> down to <code>0.103</code> and <code>SD MAE</code> from <code>53.1%</code> to <code>5.00%</code>, missing the <code>0.10</code> threshold by <code>0.003</code>, alongside <code>d_15918</code>, <code>d_25017</code>, and <code>d_24607</code> up to <img src="https://latex.codecogs.com/png.latex?d%20=%201%7B,%7D000">), and four are small multimodal mixtures or change-point models (<code>d_5334</code>, <code>d_8999</code>, <code>d_17799</code>, <code>d_17800</code>). The last three are two Cauchy-prior models with heavy weight tails (<code>d_31066</code> at <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D%20=%201.15">, plus the multivariate ODE <code>d_9066</code>) and one saturating elimination ODE (<code>one_comp_mm_elim_abs</code>). Running automatic Stan source reparameterization before refitting (<code>SR-WeftVI reparam</code>) lands at <code>55/58</code> and <code>45/59</code> with the same <code>102/117</code> union, because the remaining curvature lives in non-Gaussian latent fields, nonlinear ODE likelihood ridges, or multimodal surfaces rather than prior parameterizations; for those fifteen, you still need MCMC (<code>fit_vi(..., refine="auto")</code>, <code>sample_ensemble</code>, or <code>sample_stan</code> in <a href="../../posts/post-14-weftmc/weftmc-rewrite.html">Post 14</a>).</p>
+<p>In Figure&nbsp;3 and Table&nbsp;3, strict accuracy (<code>RMSE |z| &lt;= 0.10</code> and <code>SD MAE &lt;= 5%</code>) on PosteriorDB (<img src="https://latex.codecogs.com/png.latex?n%20=%2058">) climbs across the four zero-MCMC stages from <code>21/58</code> (<code>36.2%</code>) for the single-chart baseline proposal to <code>34/58</code> (<code>58.6%</code>) after PSIS-SIR resampling, <code>49/58</code> (<code>84.5%</code>) after cone-safe localization, blow-up/Woodbury/SAS warps (including 3-point multi-parent Rao–Blackwell blow-up), and the QMC atlas, and <code>55/58</code> (<code>94.8%</code>) after triggered forward-density latent AIS in <code>8.81 s</code> total (<code>0.045 s</code> median, <code>Med |z| = 0.0120</code>, <code>Med SE = 0.74%</code>). That includes all <code>51/51</code> zero-divergence models in <code>4.2 s</code> and <code>4/7</code> divergent models, among them centered <code>eight_schools</code> (<code>RMSE |z| = 0.0101</code>, <code>SD MAE = 0.96%</code>, <code>0.18 s</code>, PSIS <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D%20=%200.357"> under <code>multiparent_blowup</code>) without rewriting the Stan code, running 26.1x faster than <code>Stan NUTS</code> (<code>229.6 s</code>), 11.2x faster than <code>Nutpie</code> (<code>98.4 s</code>), and 3.3x faster than <code>WeftMC 80x50</code> (<code>29.2 s</code>). On the 59 converged-reference Stan Discourse models (including <code>d_27271</code>, where <code>Nutpie</code> errored so it sits outside the 96 + 20 clean/divergent split and where <code>SR-WeftVI</code>, <code>Stan NUTS</code>, 4-chain <code>WeftMC</code>, and <code>WeftMC 80x50</code> all pass <code>AccOK</code>), <code>SR-WeftVI</code> completes <code>59/59</code> and lifts accuracy from <code>6/59</code> (<code>Stan ADVI</code>) and <code>20/59</code> (baseline <code>WeftVI</code>) to <code>35/59</code> (<code>59.3%</code>) on the pure chart and <code>51/59</code> (<code>86.4%</code>) final in <code>31.8 s</code> (<code>0.060 s</code> median, <code>Med |z| = 0.0142</code>, <code>Med SE = 1.25%</code>). That run rescues <code>d_10909</code> (<code>RMSE |z| = 0.028</code>, <code>SD MAE = 1.72%</code>), <code>d_12032</code> (<img src="https://latex.codecogs.com/png.latex?d%20=%20115">, <code>RMSE |z| = 0.080</code>, <code>SD MAE = 4.74%</code>), <code>d_17799</code> (<code>|z| = 0.052</code>, <code>SD MAE = 4.25%</code>), <code>d_17800</code> (<code>|z| = 0.068</code>, <code>SD MAE = 4.21%</code>), and the heavy-tailed Cauchy-prior model <code>d_31066</code> (<code>|z| = 0.087</code>, <code>SD MAE = 4.16%</code>), passes <code>11/13</code> divergent models in <code>12.1 s</code> (ahead of 4-chain <code>Nutpie</code>’s <code>9/13</code> in <code>26.4 s</code> and tying <code>Stan NUTS</code>, 4-chain <code>WeftMC</code>, and <code>WeftMC 80x50</code> at <code>11/13</code> while <code>Stan ADVI</code> and baseline <code>WeftVI</code> score <code>0/13</code>), and finishes all <code>111/111</code> runnable Discourse models (<code>0</code> errors, <code>0</code> timeouts, <code>54/111</code> <code>AccOK</code>, <code>219.3 s</code> total, including <code>d_631_multivariate_animal_model</code> at <img src="https://latex.codecogs.com/png.latex?d%20=%201%7B,%7D012"> in <code>31.7 s</code>).</p>
+<p>Where does pure VI still break? Eleven out of 117 reference benchmarks (3 of 58 in PosteriorDB, 8 of 59 on Stan Discourse). Four are non-Gaussian GP, spatial, or <code>map_rect</code> latent fields (<code>gp_pois_regr</code>, <code>mcycle_gp</code>, <code>d_27908</code>, <code>d_21004</code>, spanning <img src="https://latex.codecogs.com/png.latex?d%20=%2013"> to <img src="https://latex.codecogs.com/png.latex?753">). Three are high-dimensional random-effects funnels or simplexes (<code>d_15918</code> at <img src="https://latex.codecogs.com/png.latex?d%20=%20203">, where <code>multiparent_blowup</code> reaches <code>RMSE |z| = 0.133</code> and <code>SD MAE = 5.56%</code>, alongside <code>d_25017</code> at <img src="https://latex.codecogs.com/png.latex?d%20=%20415"> and <code>d_24607</code> at <img src="https://latex.codecogs.com/png.latex?d%20=%201%7B,%7D000"> with <code>RMSE |z| = 0.035</code> and <code>SD MAE = 15.7%</code>). Two are multimodal mixtures or change-point models (<code>d_5334</code>, <code>d_8999</code>), and the last two are nonlinear ODE models (<code>d_9066</code> at <img src="https://latex.codecogs.com/png.latex?d%20=%2063"> with <code>RMSE |z| = 0.014</code> and <code>SD MAE = 10.0%</code>, plus the saturating elimination ODE <code>one_comp_mm_elim_abs</code> with <code>RMSE |z| = 0.037</code> and <code>SD MAE = 22.0%</code>). Running automatic Stan source reparameterization before refitting (<code>SR-WeftVI reparam</code>) also completes all <code>169/169</code> corpus models (<code>393.0 s</code>) and lands at <code>55/58</code> and <code>50/59</code> (<code>105/117</code>) with the same <code>106/117</code> union, because the remaining curvature lives in non-Gaussian latent fields, nonlinear ODE likelihood ridges, or multimodal surfaces rather than prior parameterizations; for those eleven, you still need MCMC (<code>fit_vi(..., refine="auto")</code>, <code>sample_ensemble</code>, or <code>sample_stan</code> in <a href="../../posts/post-14-weftmc/weftmc-rewrite.html">Post 14</a>).</p>
 </section>
 <section id="unified-vi-comparison-against-gold-standard-hmc" class="level3">
 <h3 class="anchored" data-anchor-id="unified-vi-comparison-against-gold-standard-hmc">2.6 Unified VI Comparison Against Gold-Standard HMC</h3>
-<p>How do full-batch and mini-batch variational methods stack up head-to-head when scored against the same gold-standard HMC reference moments? To compare mini-batch estimators (<code>Panel WAIVES</code>, <code>SVRG-Stein</code>, and <code>Mini-Batch SR-WeftVI</code>) on identical Stan programs alongside <code>Stan ADVI</code>, single-chart <code>Stein-IV</code>, full-batch <code>SR-WeftVI</code>, and 4-chain <code>Stan NUTS</code>, I evaluated two benchmark panels (Figure&nbsp;4, Table&nbsp;4, and Table&nbsp;5):</p>
+<p>How do full-batch and mini-batch variational methods stack up head-to-head when scored against the same gold-standard HMC reference moments? To compare mini-batch estimators (<code>Panel WAIVES</code>, <code>IW-WAIVES</code>, <code>SVRG-Stein</code>, and <code>Mini-Batch SR-WeftVI</code>) on identical Stan programs alongside <code>Stan ADVI</code>, single-chart <code>Stein-IV</code>, full-batch <code>SR-WeftVI</code>, and 4-chain <code>Stan NUTS</code>, I evaluated two benchmark panels (Figure&nbsp;4, Table&nbsp;4, and Table&nbsp;5):</p>
 <ul>
-<li><strong>Panel A (47 exact-shardable corpus models, <code>unified-vi-panel-a.csv</code>).</strong> Every PosteriorDB (10,000-draw gold HMC) and converged-reference Stan Discourse (16,000-draw reference HMC) model with <img src="https://latex.codecogs.com/png.latex?N%20%5Cge%20100"> observations whose log posterior partitions across <img src="https://latex.codecogs.com/png.latex?K"> row shards with relative gradient error below <img src="https://latex.codecogs.com/png.latex?10%5E%7B-10%7D"> after subtracting <img src="https://latex.codecogs.com/png.latex?(K%20-%201)%5Clog%20p(%5Ctheta)"> evaluated at <img src="https://latex.codecogs.com/png.latex?N%20=%200">. All mini-batch methods run for 16 epochs (<code>chains = 8</code> for WAIVES) with zero full-dataset optimization sweeps.</li>
+<li><strong>Panel A (47 exact-shardable corpus models, <code>unified-vi-panel-a.csv</code>).</strong> Every PosteriorDB (10,000-draw gold HMC) and converged-reference Stan Discourse (16,000-draw reference HMC) model with <img src="https://latex.codecogs.com/png.latex?N%20%5Cge%20100"> observations whose log posterior partitions across <img src="https://latex.codecogs.com/png.latex?K"> row shards with relative gradient error below <img src="https://latex.codecogs.com/png.latex?10%5E%7B-10%7D"> after subtracting <img src="https://latex.codecogs.com/png.latex?(K%20-%201)%5Clog%20p(%5Ctheta)"> evaluated at <img src="https://latex.codecogs.com/png.latex?N%20=%200">. Mini-batch baselines run for 16–18 epochs (<code>chains = 8</code> for <code>Panel WAIVES</code> and <code>IW-WAIVES</code>), while <code>Mini-Batch SR-WeftVI</code> adds subsampled sL-BFGS/Hessian preconditioning and a 512-draw Sobol QMC control-variate PSIS audit anchored at one full-data mode evaluation.</li>
 <li><strong>Panel B (three clustered and scale-funnel logistic GLMMs, <code>unified-vi-panel-b.csv</code>).</strong> Scored against 8,000-draw (<code>4 x 2,000</code>, <code>adapt_delta = 0.95..0.97</code>, <img src="https://latex.codecogs.com/png.latex?%5Cmax%5Cwidehat%7BR%7D%20%5Cle%201.0029">) gold CmdStan 2.40.0 HMC runs: (1) <code>large_logistic_t35_d120</code> (<img src="https://latex.codecogs.com/png.latex?N%20=%2012%7B,%7D000">, <img src="https://latex.codecogs.com/png.latex?d%20=%20120">, 10 collinear predictors with Student-<img src="https://latex.codecogs.com/png.latex?t_%7B3.5%7D"> leverage coupled to 110 group intercepts so <img src="https://latex.codecogs.com/png.latex?%5CSigma_%7B%5Cmathrm%7BSG%7D%7D%20%5Cne%20P">), (2) <code>hier_funnel_glmm_d61</code> (<img src="https://latex.codecogs.com/png.latex?N%20=%204%7B,%7D000">, <img src="https://latex.codecogs.com/png.latex?d%20=%2061">, <img src="https://latex.codecogs.com/png.latex?J%20=%2050"> unequal-size groups under a centered <code>u ~ normal(0, tau)</code> prior with <img src="https://latex.codecogs.com/png.latex?%5Ctau_%7B%5Cmathrm%7Btrue%7D%7D%20=%200.08">), and (3) <code>sparse_funnel_glmm_d51</code> (<img src="https://latex.codecogs.com/png.latex?N%20=%20800">, <img src="https://latex.codecogs.com/png.latex?d%20=%2051">, <img src="https://latex.codecogs.com/png.latex?J%20=%2045"> centered groups with <img src="https://latex.codecogs.com/png.latex?%5Ctau_%7B%5Cmathrm%7Btrue%7D%7D%20=%200.04"> where 35 groups have only two Bernoulli observations).</li>
 </ul>
 <div class="cell">
@@ -3395,54 +3396,60 @@ background-color: null;
 font-style: inherit;">"Panel WAIVES (8ch)"</span>,</span>
 <span id="cb7-7">  <span class="st" style="color: #20794D;
 background-color: null;
-font-style: inherit;">"Mini-Batch SR-WeftVI (WAIVES)"</span>,</span>
+font-style: inherit;">"IW-WAIVES (8ch)"</span>,</span>
 <span id="cb7-8">  <span class="st" style="color: #20794D;
 background-color: null;
-font-style: inherit;">"SVRG-Stein"</span>,</span>
+font-style: inherit;">"Mini-Batch SR-WeftVI (IW-WAIVES)"</span>,</span>
 <span id="cb7-9">  <span class="st" style="color: #20794D;
 background-color: null;
-font-style: inherit;">"Mini-Batch SR-WeftVI (SVRG)"</span>,</span>
+font-style: inherit;">"SVRG-Stein"</span>,</span>
 <span id="cb7-10">  <span class="st" style="color: #20794D;
 background-color: null;
-font-style: inherit;">"Stein-IV"</span>,</span>
+font-style: inherit;">"Mini-Batch SR-WeftVI (SVRG)"</span>,</span>
 <span id="cb7-11">  <span class="st" style="color: #20794D;
 background-color: null;
-font-style: inherit;">"SR-WeftVI"</span>,</span>
+font-style: inherit;">"Stein-IV"</span>,</span>
 <span id="cb7-12">  <span class="st" style="color: #20794D;
 background-color: null;
+font-style: inherit;">"SR-WeftVI"</span>,</span>
+<span id="cb7-13">  <span class="st" style="color: #20794D;
+background-color: null;
 font-style: inherit;">"Stan NUTS (4x1000)"</span></span>
-<span id="cb7-13">)</span>
-<span id="cb7-14">pa_short <span class="ot" style="color: #003B4F;
+<span id="cb7-14">)</span>
+<span id="cb7-15">pa_short <span class="ot" style="color: #003B4F;
 background-color: null;
 font-style: inherit;">&lt;-</span> <span class="fu" style="color: #4758AB;
 background-color: null;
 font-style: inherit;">c</span>(</span>
-<span id="cb7-15">  <span class="st" style="color: #20794D;
-background-color: null;
-font-style: inherit;">"Stan ADVI"</span>,</span>
 <span id="cb7-16">  <span class="st" style="color: #20794D;
 background-color: null;
-font-style: inherit;">"Panel WAIVES (8ch)"</span>,</span>
+font-style: inherit;">"Stan ADVI"</span>,</span>
 <span id="cb7-17">  <span class="st" style="color: #20794D;
 background-color: null;
-font-style: inherit;">"MB SR-WeftVI (WAIVES)"</span>,</span>
+font-style: inherit;">"Panel WAIVES (8ch)"</span>,</span>
 <span id="cb7-18">  <span class="st" style="color: #20794D;
 background-color: null;
-font-style: inherit;">"SVRG-Stein"</span>,</span>
+font-style: inherit;">"IW-WAIVES (8ch)"</span>,</span>
 <span id="cb7-19">  <span class="st" style="color: #20794D;
 background-color: null;
-font-style: inherit;">"MB SR-WeftVI (SVRG)"</span>,</span>
+font-style: inherit;">"MB SR-WeftVI (IW-WAIVES)"</span>,</span>
 <span id="cb7-20">  <span class="st" style="color: #20794D;
 background-color: null;
-font-style: inherit;">"Stein-IV (1 chart)"</span>,</span>
+font-style: inherit;">"SVRG-Stein"</span>,</span>
 <span id="cb7-21">  <span class="st" style="color: #20794D;
 background-color: null;
-font-style: inherit;">"SR-WeftVI (full)"</span>,</span>
+font-style: inherit;">"MB SR-WeftVI (SVRG)"</span>,</span>
 <span id="cb7-22">  <span class="st" style="color: #20794D;
 background-color: null;
+font-style: inherit;">"Stein-IV (1 chart)"</span>,</span>
+<span id="cb7-23">  <span class="st" style="color: #20794D;
+background-color: null;
+font-style: inherit;">"SR-WeftVI (full)"</span>,</span>
+<span id="cb7-24">  <span class="st" style="color: #20794D;
+background-color: null;
 font-style: inherit;">"Stan NUTS (4x1000)"</span></span>
-<span id="cb7-23">)</span>
-<span id="cb7-24">pa_u<span class="sc" style="color: #5E5E5E;
+<span id="cb7-25">)</span>
+<span id="cb7-26">pa_u<span class="sc" style="color: #5E5E5E;
 background-color: null;
 font-style: inherit;">$</span>m_lbl <span class="ot" style="color: #003B4F;
 background-color: null;
@@ -3457,13 +3464,13 @@ background-color: null;
 font-style: inherit;">levels =</span> <span class="fu" style="color: #4758AB;
 background-color: null;
 font-style: inherit;">rev</span>(pa_short))</span>
-<span id="cb7-25"></span>
-<span id="cb7-26">pa_long <span class="ot" style="color: #003B4F;
+<span id="cb7-27"></span>
+<span id="cb7-28">pa_long <span class="ot" style="color: #003B4F;
 background-color: null;
 font-style: inherit;">&lt;-</span> <span class="fu" style="color: #4758AB;
 background-color: null;
 font-style: inherit;">rbind</span>(</span>
-<span id="cb7-27">  <span class="fu" style="color: #4758AB;
+<span id="cb7-29">  <span class="fu" style="color: #4758AB;
 background-color: null;
 font-style: inherit;">data.frame</span>(<span class="at" style="color: #657422;
 background-color: null;
@@ -3482,7 +3489,7 @@ background-color: null;
 font-style: inherit;">n_tot =</span> pa_u<span class="sc" style="color: #5E5E5E;
 background-color: null;
 font-style: inherit;">$</span>n_models),</span>
-<span id="cb7-28">  <span class="fu" style="color: #4758AB;
+<span id="cb7-30">  <span class="fu" style="color: #4758AB;
 background-color: null;
 font-style: inherit;">data.frame</span>(<span class="at" style="color: #657422;
 background-color: null;
@@ -3501,18 +3508,18 @@ background-color: null;
 font-style: inherit;">n_tot =</span> pa_u<span class="sc" style="color: #5E5E5E;
 background-color: null;
 font-style: inherit;">$</span>n_models)</span>
-<span id="cb7-29">)</span>
-<span id="cb7-30">pa_long<span class="sc" style="color: #5E5E5E;
+<span id="cb7-31">)</span>
+<span id="cb7-32">pa_long<span class="sc" style="color: #5E5E5E;
 background-color: null;
 font-style: inherit;">$</span>metric <span class="ot" style="color: #003B4F;
 background-color: null;
 font-style: inherit;">&lt;-</span> <span class="fu" style="color: #4758AB;
 background-color: null;
 font-style: inherit;">factor</span>(</span>
-<span id="cb7-31">  pa_long<span class="sc" style="color: #5E5E5E;
+<span id="cb7-33">  pa_long<span class="sc" style="color: #5E5E5E;
 background-color: null;
 font-style: inherit;">$</span>metric,</span>
-<span id="cb7-32">  <span class="at" style="color: #657422;
+<span id="cb7-34">  <span class="at" style="color: #657422;
 background-color: null;
 font-style: inherit;">levels =</span> <span class="fu" style="color: #4758AB;
 background-color: null;
@@ -3521,9 +3528,9 @@ background-color: null;
 font-style: inherit;">"Coarse mean (RMSE |z| &lt;= 0.25)"</span>, <span class="st" style="color: #20794D;
 background-color: null;
 font-style: inherit;">"Strict AccOK (|z| &lt;= 0.10 &amp; SD &lt;= 5%)"</span>)</span>
-<span id="cb7-33">)</span>
-<span id="cb7-34"></span>
-<span id="cb7-35">p_ua <span class="ot" style="color: #003B4F;
+<span id="cb7-35">)</span>
+<span id="cb7-36"></span>
+<span id="cb7-37">p_ua <span class="ot" style="color: #003B4F;
 background-color: null;
 font-style: inherit;">&lt;-</span> <span class="fu" style="color: #4758AB;
 background-color: null;
@@ -3544,7 +3551,7 @@ background-color: null;
 font-style: inherit;">fill =</span> metric)) <span class="sc" style="color: #5E5E5E;
 background-color: null;
 font-style: inherit;">+</span></span>
-<span id="cb7-36">  <span class="fu" style="color: #4758AB;
+<span id="cb7-38">  <span class="fu" style="color: #4758AB;
 background-color: null;
 font-style: inherit;">geom_col</span>(<span class="at" style="color: #657422;
 background-color: null;
@@ -3561,10 +3568,10 @@ background-color: null;
 font-style: inherit;">0.64</span>) <span class="sc" style="color: #5E5E5E;
 background-color: null;
 font-style: inherit;">+</span></span>
-<span id="cb7-37">  <span class="fu" style="color: #4758AB;
+<span id="cb7-39">  <span class="fu" style="color: #4758AB;
 background-color: null;
 font-style: inherit;">geom_text</span>(</span>
-<span id="cb7-38">    <span class="fu" style="color: #4758AB;
+<span id="cb7-40">    <span class="fu" style="color: #4758AB;
 background-color: null;
 font-style: inherit;">aes</span>(<span class="at" style="color: #657422;
 background-color: null;
@@ -3573,7 +3580,7 @@ background-color: null;
 font-style: inherit;">sprintf</span>(<span class="st" style="color: #20794D;
 background-color: null;
 font-style: inherit;">"%d/%d"</span>, cnt, n_tot)),</span>
-<span id="cb7-39">    <span class="at" style="color: #657422;
+<span id="cb7-41">    <span class="at" style="color: #657422;
 background-color: null;
 font-style: inherit;">position =</span> <span class="fu" style="color: #4758AB;
 background-color: null;
@@ -3582,32 +3589,32 @@ background-color: null;
 font-style: inherit;">width =</span> <span class="fl" style="color: #AD0000;
 background-color: null;
 font-style: inherit;">0.72</span>),</span>
-<span id="cb7-40">    <span class="at" style="color: #657422;
+<span id="cb7-42">    <span class="at" style="color: #657422;
 background-color: null;
 font-style: inherit;">hjust =</span> <span class="sc" style="color: #5E5E5E;
 background-color: null;
 font-style: inherit;">-</span><span class="fl" style="color: #AD0000;
 background-color: null;
 font-style: inherit;">0.15</span>,</span>
-<span id="cb7-41">    <span class="at" style="color: #657422;
+<span id="cb7-43">    <span class="at" style="color: #657422;
 background-color: null;
 font-style: inherit;">size =</span> <span class="fl" style="color: #AD0000;
 background-color: null;
 font-style: inherit;">2.75</span>,</span>
-<span id="cb7-42">    <span class="at" style="color: #657422;
+<span id="cb7-44">    <span class="at" style="color: #657422;
 background-color: null;
 font-style: inherit;">fontface =</span> <span class="st" style="color: #20794D;
 background-color: null;
 font-style: inherit;">"bold"</span>,</span>
-<span id="cb7-43">    <span class="at" style="color: #657422;
+<span id="cb7-45">    <span class="at" style="color: #657422;
 background-color: null;
 font-style: inherit;">color =</span> blog_colors<span class="sc" style="color: #5E5E5E;
 background-color: null;
 font-style: inherit;">$</span>text</span>
-<span id="cb7-44">  ) <span class="sc" style="color: #5E5E5E;
+<span id="cb7-46">  ) <span class="sc" style="color: #5E5E5E;
 background-color: null;
 font-style: inherit;">+</span></span>
-<span id="cb7-45">  <span class="fu" style="color: #4758AB;
+<span id="cb7-47">  <span class="fu" style="color: #4758AB;
 background-color: null;
 font-style: inherit;">scale_x_continuous</span>(<span class="at" style="color: #657422;
 background-color: null;
@@ -3639,7 +3646,7 @@ background-color: null;
 font-style: inherit;">"%"</span>)) <span class="sc" style="color: #5E5E5E;
 background-color: null;
 font-style: inherit;">+</span></span>
-<span id="cb7-46">  <span class="fu" style="color: #4758AB;
+<span id="cb7-48">  <span class="fu" style="color: #4758AB;
 background-color: null;
 font-style: inherit;">scale_fill_manual</span>(<span class="at" style="color: #657422;
 background-color: null;
@@ -3656,7 +3663,7 @@ background-color: null;
 font-style: inherit;">NULL</span>) <span class="sc" style="color: #5E5E5E;
 background-color: null;
 font-style: inherit;">+</span></span>
-<span id="cb7-47">  <span class="fu" style="color: #4758AB;
+<span id="cb7-49">  <span class="fu" style="color: #4758AB;
 background-color: null;
 font-style: inherit;">guides</span>(<span class="at" style="color: #657422;
 background-color: null;
@@ -3669,114 +3676,120 @@ background-color: null;
 font-style: inherit;">2</span>)) <span class="sc" style="color: #5E5E5E;
 background-color: null;
 font-style: inherit;">+</span></span>
-<span id="cb7-48">  <span class="fu" style="color: #4758AB;
+<span id="cb7-50">  <span class="fu" style="color: #4758AB;
 background-color: null;
 font-style: inherit;">labs</span>(</span>
-<span id="cb7-49">    <span class="at" style="color: #657422;
+<span id="cb7-51">    <span class="at" style="color: #657422;
 background-color: null;
 font-style: inherit;">title =</span> <span class="st" style="color: #20794D;
 background-color: null;
 font-style: inherit;">"Panel A: 47 Exact-Shardable Gold-HMC Models"</span>,</span>
-<span id="cb7-50">    <span class="at" style="color: #657422;
+<span id="cb7-52">    <span class="at" style="color: #657422;
 background-color: null;
 font-style: inherit;">subtitle =</span> <span class="st" style="color: #20794D;
 background-color: null;
-font-style: inherit;">"Mini-batch runs use 16 epochs; SR-WeftVI &amp; VI use 0 s MCMC"</span>,</span>
-<span id="cb7-51">    <span class="at" style="color: #657422;
+font-style: inherit;">"SR-WeftVI &amp; VI use 0 s MCMC across all 47 models"</span>,</span>
+<span id="cb7-53">    <span class="at" style="color: #657422;
 background-color: null;
 font-style: inherit;">x =</span> <span class="st" style="color: #20794D;
 background-color: null;
 font-style: inherit;">"Models passing threshold (%)"</span>,</span>
-<span id="cb7-52">    <span class="at" style="color: #657422;
+<span id="cb7-54">    <span class="at" style="color: #657422;
 background-color: null;
 font-style: inherit;">y =</span> <span class="cn" style="color: #8f5902;
 background-color: null;
 font-style: inherit;">NULL</span></span>
-<span id="cb7-53">  ) <span class="sc" style="color: #5E5E5E;
+<span id="cb7-55">  ) <span class="sc" style="color: #5E5E5E;
 background-color: null;
 font-style: inherit;">+</span></span>
-<span id="cb7-54">  <span class="fu" style="color: #4758AB;
+<span id="cb7-56">  <span class="fu" style="color: #4758AB;
 background-color: null;
 font-style: inherit;">theme_blog</span>(<span class="at" style="color: #657422;
 background-color: null;
 font-style: inherit;">base_size =</span> <span class="fl" style="color: #AD0000;
 background-color: null;
 font-style: inherit;">10.0</span>)</span>
-<span id="cb7-55"></span>
-<span id="cb7-56">pb_keep <span class="ot" style="color: #003B4F;
+<span id="cb7-57"></span>
+<span id="cb7-58">pb_keep <span class="ot" style="color: #003B4F;
 background-color: null;
 font-style: inherit;">&lt;-</span> <span class="fu" style="color: #4758AB;
 background-color: null;
 font-style: inherit;">c</span>(</span>
-<span id="cb7-57">  <span class="st" style="color: #20794D;
-background-color: null;
-font-style: inherit;">"Stan ADVI (meanfield)"</span>,</span>
-<span id="cb7-58">  <span class="st" style="color: #20794D;
-background-color: null;
-font-style: inherit;">"Stan ADVI (fullrank)"</span>,</span>
 <span id="cb7-59">  <span class="st" style="color: #20794D;
 background-color: null;
-font-style: inherit;">"Panel WAIVES (8ch)"</span>,</span>
+font-style: inherit;">"Stan ADVI (meanfield)"</span>,</span>
 <span id="cb7-60">  <span class="st" style="color: #20794D;
 background-color: null;
-font-style: inherit;">"Mini-Batch SR-WeftVI (WAIVES)"</span>,</span>
+font-style: inherit;">"Stan ADVI (fullrank)"</span>,</span>
 <span id="cb7-61">  <span class="st" style="color: #20794D;
 background-color: null;
-font-style: inherit;">"SVRG-Stein"</span>,</span>
+font-style: inherit;">"Panel WAIVES (8ch)"</span>,</span>
 <span id="cb7-62">  <span class="st" style="color: #20794D;
 background-color: null;
-font-style: inherit;">"Mini-Batch SR-WeftVI (SVRG)"</span>,</span>
+font-style: inherit;">"IW-WAIVES (8ch)"</span>,</span>
 <span id="cb7-63">  <span class="st" style="color: #20794D;
 background-color: null;
-font-style: inherit;">"Stein-IV"</span>,</span>
+font-style: inherit;">"Mini-Batch SR-WeftVI (IW-WAIVES)"</span>,</span>
 <span id="cb7-64">  <span class="st" style="color: #20794D;
 background-color: null;
-font-style: inherit;">"SR-WeftVI"</span>,</span>
+font-style: inherit;">"SVRG-Stein"</span>,</span>
 <span id="cb7-65">  <span class="st" style="color: #20794D;
 background-color: null;
+font-style: inherit;">"Mini-Batch SR-WeftVI (SVRG)"</span>,</span>
+<span id="cb7-66">  <span class="st" style="color: #20794D;
+background-color: null;
+font-style: inherit;">"Stein-IV"</span>,</span>
+<span id="cb7-67">  <span class="st" style="color: #20794D;
+background-color: null;
+font-style: inherit;">"SR-WeftVI"</span>,</span>
+<span id="cb7-68">  <span class="st" style="color: #20794D;
+background-color: null;
 font-style: inherit;">"Stan NUTS (4x1000)"</span></span>
-<span id="cb7-66">)</span>
-<span id="cb7-67">pb_short <span class="ot" style="color: #003B4F;
+<span id="cb7-69">)</span>
+<span id="cb7-70">pb_short <span class="ot" style="color: #003B4F;
 background-color: null;
 font-style: inherit;">&lt;-</span> <span class="fu" style="color: #4758AB;
 background-color: null;
 font-style: inherit;">c</span>(</span>
-<span id="cb7-68">  <span class="st" style="color: #20794D;
-background-color: null;
-font-style: inherit;">"ADVI (meanfield)"</span>,</span>
-<span id="cb7-69">  <span class="st" style="color: #20794D;
-background-color: null;
-font-style: inherit;">"ADVI (fullrank)"</span>,</span>
-<span id="cb7-70">  <span class="st" style="color: #20794D;
-background-color: null;
-font-style: inherit;">"Panel WAIVES (8ch)"</span>,</span>
 <span id="cb7-71">  <span class="st" style="color: #20794D;
 background-color: null;
-font-style: inherit;">"MB SR-WeftVI (WAIVES)"</span>,</span>
+font-style: inherit;">"ADVI (meanfield)"</span>,</span>
 <span id="cb7-72">  <span class="st" style="color: #20794D;
 background-color: null;
-font-style: inherit;">"SVRG-Stein"</span>,</span>
+font-style: inherit;">"ADVI (fullrank)"</span>,</span>
 <span id="cb7-73">  <span class="st" style="color: #20794D;
 background-color: null;
-font-style: inherit;">"MB SR-WeftVI (SVRG)"</span>,</span>
+font-style: inherit;">"Panel WAIVES (8ch)"</span>,</span>
 <span id="cb7-74">  <span class="st" style="color: #20794D;
 background-color: null;
-font-style: inherit;">"Stein-IV (1 chart)"</span>,</span>
+font-style: inherit;">"IW-WAIVES (8ch)"</span>,</span>
 <span id="cb7-75">  <span class="st" style="color: #20794D;
 background-color: null;
-font-style: inherit;">"SR-WeftVI (full)"</span>,</span>
+font-style: inherit;">"MB SR-WeftVI (IW-WAIVES)"</span>,</span>
 <span id="cb7-76">  <span class="st" style="color: #20794D;
 background-color: null;
+font-style: inherit;">"SVRG-Stein"</span>,</span>
+<span id="cb7-77">  <span class="st" style="color: #20794D;
+background-color: null;
+font-style: inherit;">"MB SR-WeftVI (SVRG)"</span>,</span>
+<span id="cb7-78">  <span class="st" style="color: #20794D;
+background-color: null;
+font-style: inherit;">"Stein-IV (1 chart)"</span>,</span>
+<span id="cb7-79">  <span class="st" style="color: #20794D;
+background-color: null;
+font-style: inherit;">"SR-WeftVI (full)"</span>,</span>
+<span id="cb7-80">  <span class="st" style="color: #20794D;
+background-color: null;
 font-style: inherit;">"Stan NUTS (4x1000)"</span></span>
-<span id="cb7-77">)</span>
-<span id="cb7-78">pb_sub <span class="ot" style="color: #003B4F;
+<span id="cb7-81">)</span>
+<span id="cb7-82">pb_sub <span class="ot" style="color: #003B4F;
 background-color: null;
 font-style: inherit;">&lt;-</span> <span class="fu" style="color: #4758AB;
 background-color: null;
 font-style: inherit;">subset</span>(pb_u, method <span class="sc" style="color: #5E5E5E;
 background-color: null;
 font-style: inherit;">%in%</span> pb_keep)</span>
-<span id="cb7-79">pb_sub<span class="sc" style="color: #5E5E5E;
+<span id="cb7-83">pb_sub<span class="sc" style="color: #5E5E5E;
 background-color: null;
 font-style: inherit;">$</span>m_lbl <span class="ot" style="color: #003B4F;
 background-color: null;
@@ -3791,17 +3804,17 @@ background-color: null;
 font-style: inherit;">levels =</span> <span class="fu" style="color: #4758AB;
 background-color: null;
 font-style: inherit;">rev</span>(pb_short))</span>
-<span id="cb7-80">pb_sub<span class="sc" style="color: #5E5E5E;
+<span id="cb7-84">pb_sub<span class="sc" style="color: #5E5E5E;
 background-color: null;
 font-style: inherit;">$</span>case_lbl <span class="ot" style="color: #003B4F;
 background-color: null;
 font-style: inherit;">&lt;-</span> <span class="fu" style="color: #4758AB;
 background-color: null;
 font-style: inherit;">factor</span>(</span>
-<span id="cb7-81">  pb_sub<span class="sc" style="color: #5E5E5E;
+<span id="cb7-85">  pb_sub<span class="sc" style="color: #5E5E5E;
 background-color: null;
 font-style: inherit;">$</span>case,</span>
-<span id="cb7-82">  <span class="at" style="color: #657422;
+<span id="cb7-86">  <span class="at" style="color: #657422;
 background-color: null;
 font-style: inherit;">levels =</span> <span class="fu" style="color: #4758AB;
 background-color: null;
@@ -3812,7 +3825,7 @@ background-color: null;
 font-style: inherit;">"hier_funnel_glmm_d61"</span>, <span class="st" style="color: #20794D;
 background-color: null;
 font-style: inherit;">"sparse_funnel_glmm_d51"</span>),</span>
-<span id="cb7-83">  <span class="at" style="color: #657422;
+<span id="cb7-87">  <span class="at" style="color: #657422;
 background-color: null;
 font-style: inherit;">labels =</span> <span class="fu" style="color: #4758AB;
 background-color: null;
@@ -3823,9 +3836,9 @@ background-color: null;
 font-style: inherit;">"Hier Funnel (N=4k, d=61)"</span>, <span class="st" style="color: #20794D;
 background-color: null;
 font-style: inherit;">"Sparse Funnel (N=800, d=51)"</span>)</span>
-<span id="cb7-84">)</span>
-<span id="cb7-85"></span>
-<span id="cb7-86">p_ub <span class="ot" style="color: #003B4F;
+<span id="cb7-88">)</span>
+<span id="cb7-89"></span>
+<span id="cb7-90">p_ub <span class="ot" style="color: #003B4F;
 background-color: null;
 font-style: inherit;">&lt;-</span> <span class="fu" style="color: #4758AB;
 background-color: null;
@@ -3842,7 +3855,7 @@ background-color: null;
 font-style: inherit;">shape =</span> case_lbl)) <span class="sc" style="color: #5E5E5E;
 background-color: null;
 font-style: inherit;">+</span></span>
-<span id="cb7-87">  <span class="fu" style="color: #4758AB;
+<span id="cb7-91">  <span class="fu" style="color: #4758AB;
 background-color: null;
 font-style: inherit;">geom_vline</span>(<span class="at" style="color: #657422;
 background-color: null;
@@ -3863,7 +3876,7 @@ background-color: null;
 font-style: inherit;">0.55</span>) <span class="sc" style="color: #5E5E5E;
 background-color: null;
 font-style: inherit;">+</span></span>
-<span id="cb7-88">  <span class="fu" style="color: #4758AB;
+<span id="cb7-92">  <span class="fu" style="color: #4758AB;
 background-color: null;
 font-style: inherit;">geom_point</span>(<span class="at" style="color: #657422;
 background-color: null;
@@ -3880,10 +3893,10 @@ background-color: null;
 font-style: inherit;">0.42</span>)) <span class="sc" style="color: #5E5E5E;
 background-color: null;
 font-style: inherit;">+</span></span>
-<span id="cb7-89">  <span class="fu" style="color: #4758AB;
+<span id="cb7-93">  <span class="fu" style="color: #4758AB;
 background-color: null;
 font-style: inherit;">scale_x_log10</span>(</span>
-<span id="cb7-90">    <span class="at" style="color: #657422;
+<span id="cb7-94">    <span class="at" style="color: #657422;
 background-color: null;
 font-style: inherit;">limits =</span> <span class="fu" style="color: #4758AB;
 background-color: null;
@@ -3892,7 +3905,7 @@ background-color: null;
 font-style: inherit;">0.005</span>, <span class="fl" style="color: #AD0000;
 background-color: null;
 font-style: inherit;">1.5</span>),</span>
-<span id="cb7-91">    <span class="at" style="color: #657422;
+<span id="cb7-95">    <span class="at" style="color: #657422;
 background-color: null;
 font-style: inherit;">breaks =</span> <span class="fu" style="color: #4758AB;
 background-color: null;
@@ -3907,7 +3920,7 @@ background-color: null;
 font-style: inherit;">0.30</span>, <span class="fl" style="color: #AD0000;
 background-color: null;
 font-style: inherit;">1.0</span>),</span>
-<span id="cb7-92">    <span class="at" style="color: #657422;
+<span id="cb7-96">    <span class="at" style="color: #657422;
 background-color: null;
 font-style: inherit;">labels =</span> <span class="fu" style="color: #4758AB;
 background-color: null;
@@ -3922,10 +3935,10 @@ background-color: null;
 font-style: inherit;">"0.30"</span>, <span class="st" style="color: #20794D;
 background-color: null;
 font-style: inherit;">"1.0"</span>)</span>
-<span id="cb7-93">  ) <span class="sc" style="color: #5E5E5E;
+<span id="cb7-97">  ) <span class="sc" style="color: #5E5E5E;
 background-color: null;
 font-style: inherit;">+</span></span>
-<span id="cb7-94">  <span class="fu" style="color: #4758AB;
+<span id="cb7-98">  <span class="fu" style="color: #4758AB;
 background-color: null;
 font-style: inherit;">scale_color_manual</span>(<span class="at" style="color: #657422;
 background-color: null;
@@ -3944,7 +3957,7 @@ background-color: null;
 font-style: inherit;">NULL</span>) <span class="sc" style="color: #5E5E5E;
 background-color: null;
 font-style: inherit;">+</span></span>
-<span id="cb7-95">  <span class="fu" style="color: #4758AB;
+<span id="cb7-99">  <span class="fu" style="color: #4758AB;
 background-color: null;
 font-style: inherit;">scale_shape_manual</span>(<span class="at" style="color: #657422;
 background-color: null;
@@ -3963,7 +3976,7 @@ background-color: null;
 font-style: inherit;">NULL</span>) <span class="sc" style="color: #5E5E5E;
 background-color: null;
 font-style: inherit;">+</span></span>
-<span id="cb7-96">  <span class="fu" style="color: #4758AB;
+<span id="cb7-100">  <span class="fu" style="color: #4758AB;
 background-color: null;
 font-style: inherit;">guides</span>(<span class="at" style="color: #657422;
 background-color: null;
@@ -3984,41 +3997,41 @@ background-color: null;
 font-style: inherit;">2</span>)) <span class="sc" style="color: #5E5E5E;
 background-color: null;
 font-style: inherit;">+</span></span>
-<span id="cb7-97">  <span class="fu" style="color: #4758AB;
+<span id="cb7-101">  <span class="fu" style="color: #4758AB;
 background-color: null;
 font-style: inherit;">labs</span>(</span>
-<span id="cb7-98">    <span class="at" style="color: #657422;
+<span id="cb7-102">    <span class="at" style="color: #657422;
 background-color: null;
 font-style: inherit;">title =</span> <span class="st" style="color: #20794D;
 background-color: null;
 font-style: inherit;">"Panel B: GLMMs vs 8,000-Draw Gold HMC"</span>,</span>
-<span id="cb7-99">    <span class="at" style="color: #657422;
+<span id="cb7-103">    <span class="at" style="color: #657422;
 background-color: null;
 font-style: inherit;">subtitle =</span> <span class="st" style="color: #20794D;
 background-color: null;
 font-style: inherit;">"Dashed line marks strict RMSE |z| &lt;= 0.10 SD cutoff"</span>,</span>
-<span id="cb7-100">    <span class="at" style="color: #657422;
+<span id="cb7-104">    <span class="at" style="color: #657422;
 background-color: null;
 font-style: inherit;">x =</span> <span class="st" style="color: #20794D;
 background-color: null;
 font-style: inherit;">"Posterior mean RMSE |z| (log10 scale)"</span>,</span>
-<span id="cb7-101">    <span class="at" style="color: #657422;
+<span id="cb7-105">    <span class="at" style="color: #657422;
 background-color: null;
 font-style: inherit;">y =</span> <span class="cn" style="color: #8f5902;
 background-color: null;
 font-style: inherit;">NULL</span></span>
-<span id="cb7-102">  ) <span class="sc" style="color: #5E5E5E;
+<span id="cb7-106">  ) <span class="sc" style="color: #5E5E5E;
 background-color: null;
 font-style: inherit;">+</span></span>
-<span id="cb7-103">  <span class="fu" style="color: #4758AB;
+<span id="cb7-107">  <span class="fu" style="color: #4758AB;
 background-color: null;
 font-style: inherit;">theme_blog</span>(<span class="at" style="color: #657422;
 background-color: null;
 font-style: inherit;">base_size =</span> <span class="fl" style="color: #AD0000;
 background-color: null;
 font-style: inherit;">10.0</span>)</span>
-<span id="cb7-104"></span>
-<span id="cb7-105">(p_ua <span class="sc" style="color: #5E5E5E;
+<span id="cb7-108"></span>
+<span id="cb7-109">(p_ua <span class="sc" style="color: #5E5E5E;
 background-color: null;
 font-style: inherit;">|</span> p_ub) <span class="sc" style="color: #5E5E5E;
 background-color: null;
@@ -4219,14 +4232,14 @@ Table&nbsp;4: Panel A summary across 47 exact-shardable PosteriorDB and Stan Dis
 <div class="cell-output-display">
 <table class="cell caption-top table table-sm table-striped small">
 <colgroup>
-<col style="width: 25%">
-<col style="width: 5%">
+<col style="width: 26%">
+<col style="width: 4%">
 <col style="width: 12%">
-<col style="width: 18%">
+<col style="width: 17%">
 <col style="width: 8%">
 <col style="width: 6%">
-<col style="width: 15%">
-<col style="width: 9%">
+<col style="width: 14%">
+<col style="width: 8%">
 </colgroup>
 <thead>
 <tr class="header">
@@ -4247,7 +4260,7 @@ Table&nbsp;4: Panel A summary across 47 exact-shardable PosteriorDB and Stan Dis
 <td style="text-align: right;">0/47 (0.0%)</td>
 <td style="text-align: right;">7/47</td>
 <td style="text-align: right;">17.53</td>
-<td style="text-align: right;">0.208</td>
+<td style="text-align: right;">0.212</td>
 <td style="text-align: right;">0.8488</td>
 <td style="text-align: right;">48.90%</td>
 </tr>
@@ -4256,62 +4269,72 @@ Table&nbsp;4: Panel A summary across 47 exact-shardable PosteriorDB and Stan Dis
 <td style="text-align: right;">47/47</td>
 <td style="text-align: right;">1/47 (2.1%)</td>
 <td style="text-align: right;">10/47</td>
+<td style="text-align: right;">0.56</td>
+<td style="text-align: right;">0.010</td>
+<td style="text-align: right;">1.9811</td>
+<td style="text-align: right;">81.65%</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">IW-WAIVES (8ch)</td>
+<td style="text-align: right;">46/47</td>
+<td style="text-align: right;">20/47 (42.6%)</td>
+<td style="text-align: right;">36/47</td>
+<td style="text-align: right;">0.92</td>
+<td style="text-align: right;">0.018</td>
+<td style="text-align: right;">0.0274</td>
+<td style="text-align: right;">5.18%</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Mini-Batch SR-WeftVI (IW-WAIVES)</td>
+<td style="text-align: right;">47/47</td>
+<td style="text-align: right;">31/47 (66.0%)</td>
+<td style="text-align: right;">43/47</td>
+<td style="text-align: right;">2.21</td>
+<td style="text-align: right;">0.040</td>
+<td style="text-align: right;">0.0165</td>
+<td style="text-align: right;">3.25%</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">SVRG-Stein</td>
+<td style="text-align: right;">46/47</td>
+<td style="text-align: right;">15/47 (31.9%)</td>
+<td style="text-align: right;">29/47</td>
 <td style="text-align: right;">0.63</td>
 <td style="text-align: right;">0.011</td>
-<td style="text-align: right;">1.9811</td>
-<td style="text-align: right;">77.09%</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">Mini-Batch SR-WeftVI (WAIVES)</td>
-<td style="text-align: right;">46/47</td>
-<td style="text-align: right;">5/47 (10.6%)</td>
-<td style="text-align: right;">18/47</td>
-<td style="text-align: right;">14.47</td>
-<td style="text-align: right;">0.159</td>
-<td style="text-align: right;">0.5912</td>
-<td style="text-align: right;">49.95%</td>
+<td style="text-align: right;">0.0822</td>
+<td style="text-align: right;">5.56%</td>
 </tr>
 <tr class="even">
-<td style="text-align: left;">SVRG-Stein</td>
-<td style="text-align: right;">47/47</td>
-<td style="text-align: right;">4/47 (8.5%)</td>
-<td style="text-align: right;">22/47</td>
-<td style="text-align: right;">0.50</td>
-<td style="text-align: right;">0.011</td>
-<td style="text-align: right;">0.3589</td>
-<td style="text-align: right;">45.68%</td>
-</tr>
-<tr class="odd">
 <td style="text-align: left;">Mini-Batch SR-WeftVI (SVRG)</td>
-<td style="text-align: right;">46/47</td>
-<td style="text-align: right;">12/47 (25.5%)</td>
-<td style="text-align: right;">22/47</td>
-<td style="text-align: right;">13.82</td>
-<td style="text-align: right;">0.161</td>
-<td style="text-align: right;">0.3283</td>
-<td style="text-align: right;">37.51%</td>
+<td style="text-align: right;">47/47</td>
+<td style="text-align: right;">32/47 (68.1%)</td>
+<td style="text-align: right;">37/47</td>
+<td style="text-align: right;">1.90</td>
+<td style="text-align: right;">0.034</td>
+<td style="text-align: right;">0.0722</td>
+<td style="text-align: right;">2.57%</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">Stein-IV</td>
 <td style="text-align: right;">47/47</td>
 <td style="text-align: right;">37/47 (78.7%)</td>
 <td style="text-align: right;">46/47</td>
-<td style="text-align: right;">5.80</td>
-<td style="text-align: right;">0.035</td>
+<td style="text-align: right;">4.29</td>
+<td style="text-align: right;">0.029</td>
 <td style="text-align: right;">0.0122</td>
 <td style="text-align: right;">4.05%</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">SR-WeftVI</td>
 <td style="text-align: right;">47/47</td>
-<td style="text-align: right;">44/47 (93.6%)</td>
+<td style="text-align: right;">46/47 (97.9%)</td>
 <td style="text-align: right;">46/47</td>
-<td style="text-align: right;">9.55</td>
-<td style="text-align: right;">0.079</td>
+<td style="text-align: right;">6.88</td>
+<td style="text-align: right;">0.051</td>
 <td style="text-align: right;">0.0116</td>
-<td style="text-align: right;">0.68%</td>
+<td style="text-align: right;">0.70%</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">Stan NUTS (4x1000)</td>
 <td style="text-align: right;">47/47</td>
 <td style="text-align: right;">47/47 (100.0%)</td>
@@ -4491,7 +4514,7 @@ Table&nbsp;5: Panel B results across three clustered and centered-funnel logisti
 <table class="cell caption-top table table-sm table-striped small">
 <colgroup>
 <col style="width: 24%">
-<col style="width: 24%">
+<col style="width: 26%">
 <col style="width: 7%">
 <col style="width: 15%">
 <col style="width: 5%">
@@ -4531,58 +4554,67 @@ Table&nbsp;5: Panel B results across three clustered and centered-funnel logisti
 <tr class="odd">
 <td style="text-align: left;">Collinear t3.5 (N=12k, d=120)</td>
 <td style="text-align: left;">Panel WAIVES (8ch)</td>
-<td style="text-align: right;">0.037</td>
-<td style="text-align: right;">0.2067</td>
-<td style="text-align: right;">26.10%</td>
+<td style="text-align: right;">0.034</td>
+<td style="text-align: right;">0.1154</td>
+<td style="text-align: right;">35.47%</td>
 <td style="text-align: center;">—</td>
 <td style="text-align: left;">—</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Collinear t3.5 (N=12k, d=120)</td>
-<td style="text-align: left;">Mini-Batch SR-WeftVI (WAIVES)</td>
-<td style="text-align: right;">0.293</td>
-<td style="text-align: right;">0.0988</td>
-<td style="text-align: right;">25.08%</td>
+<td style="text-align: left;">IW-WAIVES (8ch)</td>
+<td style="text-align: right;">0.034</td>
+<td style="text-align: right;">0.0492</td>
+<td style="text-align: right;">9.04%</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">—</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Collinear t3.5 (N=12k, d=120)</td>
+<td style="text-align: left;">Mini-Batch SR-WeftVI (IW-WAIVES)</td>
+<td style="text-align: right;">0.093</td>
+<td style="text-align: right;">0.0631</td>
+<td style="text-align: right;">7.46%</td>
 <td style="text-align: center;">—</td>
 <td style="text-align: left;">affine</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">Collinear t3.5 (N=12k, d=120)</td>
 <td style="text-align: left;">SVRG-Stein</td>
-<td style="text-align: right;">0.028</td>
-<td style="text-align: right;">0.1373</td>
-<td style="text-align: right;">7.56%</td>
+<td style="text-align: right;">0.025</td>
+<td style="text-align: right;">0.1046</td>
+<td style="text-align: right;">7.87%</td>
 <td style="text-align: center;">—</td>
 <td style="text-align: left;">—</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">Collinear t3.5 (N=12k, d=120)</td>
 <td style="text-align: left;">Mini-Batch SR-WeftVI (SVRG)</td>
-<td style="text-align: right;">0.275</td>
-<td style="text-align: right;">0.1515</td>
-<td style="text-align: right;">8.60%</td>
+<td style="text-align: right;">0.079</td>
+<td style="text-align: right;">0.1058</td>
+<td style="text-align: right;">8.53%</td>
 <td style="text-align: center;">—</td>
 <td style="text-align: left;">affine</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">Collinear t3.5 (N=12k, d=120)</td>
 <td style="text-align: left;">Stein-IV</td>
-<td style="text-align: right;">3.561</td>
-<td style="text-align: right;">0.0077</td>
-<td style="text-align: right;">4.59%</td>
+<td style="text-align: right;">2.406</td>
+<td style="text-align: right;">0.0089</td>
+<td style="text-align: right;">4.47%</td>
 <td style="text-align: center;">Pass</td>
 <td style="text-align: left;">—</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">Collinear t3.5 (N=12k, d=120)</td>
 <td style="text-align: left;">SR-WeftVI</td>
-<td style="text-align: right;">5.774</td>
-<td style="text-align: right;">0.0096</td>
-<td style="text-align: right;">1.11%</td>
+<td style="text-align: right;">2.969</td>
+<td style="text-align: right;">0.0100</td>
+<td style="text-align: right;">1.07%</td>
 <td style="text-align: center;">Pass</td>
 <td style="text-align: left;">affine</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">Collinear t3.5 (N=12k, d=120)</td>
 <td style="text-align: left;">Stan NUTS (4x1000)</td>
 <td style="text-align: right;">28.713</td>
@@ -4591,7 +4623,7 @@ Table&nbsp;5: Panel B results across three clustered and centered-funnel logisti
 <td style="text-align: center;">Pass</td>
 <td style="text-align: left;">—</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">Hier Funnel (N=4k, d=61)</td>
 <td style="text-align: left;">Stan ADVI (meanfield)</td>
 <td style="text-align: right;">0.307</td>
@@ -4600,7 +4632,7 @@ Table&nbsp;5: Panel B results across three clustered and centered-funnel logisti
 <td style="text-align: center;">—</td>
 <td style="text-align: left;">—</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">Hier Funnel (N=4k, d=61)</td>
 <td style="text-align: left;">Stan ADVI (fullrank)</td>
 <td style="text-align: right;">0.376</td>
@@ -4609,57 +4641,66 @@ Table&nbsp;5: Panel B results across three clustered and centered-funnel logisti
 <td style="text-align: center;">—</td>
 <td style="text-align: left;">—</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">Hier Funnel (N=4k, d=61)</td>
 <td style="text-align: left;">Panel WAIVES (8ch)</td>
-<td style="text-align: right;">0.024</td>
-<td style="text-align: right;">0.2112</td>
-<td style="text-align: right;">26.71%</td>
+<td style="text-align: right;">0.015</td>
+<td style="text-align: right;">0.1999</td>
+<td style="text-align: right;">37.66%</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">—</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Hier Funnel (N=4k, d=61)</td>
+<td style="text-align: left;">IW-WAIVES (8ch)</td>
+<td style="text-align: right;">0.013</td>
+<td style="text-align: right;">0.0980</td>
+<td style="text-align: right;">14.00%</td>
 <td style="text-align: center;">—</td>
 <td style="text-align: left;">—</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">Hier Funnel (N=4k, d=61)</td>
-<td style="text-align: left;">Mini-Batch SR-WeftVI (WAIVES)</td>
-<td style="text-align: right;">1.110</td>
-<td style="text-align: right;">0.4048</td>
-<td style="text-align: right;">28.54%</td>
+<td style="text-align: left;">Mini-Batch SR-WeftVI (IW-WAIVES)</td>
+<td style="text-align: right;">0.259</td>
+<td style="text-align: right;">0.0954</td>
+<td style="text-align: right;">18.81%</td>
 <td style="text-align: center;">—</td>
 <td style="text-align: left;">multiparent_blowup</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Hier Funnel (N=4k, d=61)</td>
 <td style="text-align: left;">SVRG-Stein</td>
-<td style="text-align: right;">0.016</td>
-<td style="text-align: right;">0.4282</td>
-<td style="text-align: right;">13.22%</td>
+<td style="text-align: right;">0.011</td>
+<td style="text-align: right;">0.2272</td>
+<td style="text-align: right;">13.04%</td>
 <td style="text-align: center;">—</td>
 <td style="text-align: left;">—</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">Hier Funnel (N=4k, d=61)</td>
 <td style="text-align: left;">Mini-Batch SR-WeftVI (SVRG)</td>
-<td style="text-align: right;">1.087</td>
-<td style="text-align: right;">0.1913</td>
-<td style="text-align: right;">23.73%</td>
+<td style="text-align: right;">0.226</td>
+<td style="text-align: right;">0.2113</td>
+<td style="text-align: right;">25.64%</td>
 <td style="text-align: center;">—</td>
 <td style="text-align: left;">multiparent_blowup</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Hier Funnel (N=4k, d=61)</td>
 <td style="text-align: left;">Stein-IV</td>
-<td style="text-align: right;">0.609</td>
-<td style="text-align: right;">0.0127</td>
-<td style="text-align: right;">3.89%</td>
+<td style="text-align: right;">0.431</td>
+<td style="text-align: right;">0.0120</td>
+<td style="text-align: right;">4.17%</td>
 <td style="text-align: center;">Pass</td>
 <td style="text-align: left;">—</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">Hier Funnel (N=4k, d=61)</td>
 <td style="text-align: left;">SR-WeftVI</td>
-<td style="text-align: right;">0.949</td>
-<td style="text-align: right;">0.0131</td>
-<td style="text-align: right;">1.18%</td>
+<td style="text-align: right;">0.829</td>
+<td style="text-align: right;">0.0147</td>
+<td style="text-align: right;">1.23%</td>
 <td style="text-align: center;">Pass</td>
 <td style="text-align: left;">affine</td>
 </tr>
@@ -4693,58 +4734,67 @@ Table&nbsp;5: Panel B results across three clustered and centered-funnel logisti
 <tr class="odd">
 <td style="text-align: left;">Sparse Funnel (N=800, d=51)</td>
 <td style="text-align: left;">Panel WAIVES (8ch)</td>
-<td style="text-align: right;">0.011</td>
-<td style="text-align: right;">0.9748</td>
-<td style="text-align: right;">49.55%</td>
+<td style="text-align: right;">0.010</td>
+<td style="text-align: right;">1.0763</td>
+<td style="text-align: right;">55.02%</td>
 <td style="text-align: center;">—</td>
 <td style="text-align: left;">—</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Sparse Funnel (N=800, d=51)</td>
-<td style="text-align: left;">Mini-Batch SR-WeftVI (WAIVES)</td>
-<td style="text-align: right;">0.817</td>
-<td style="text-align: right;">0.2231</td>
-<td style="text-align: right;">18.49%</td>
+<td style="text-align: left;">IW-WAIVES (8ch)</td>
+<td style="text-align: right;">0.007</td>
+<td style="text-align: right;">0.9550</td>
+<td style="text-align: right;">51.07%</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">—</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Sparse Funnel (N=800, d=51)</td>
+<td style="text-align: left;">Mini-Batch SR-WeftVI (IW-WAIVES)</td>
+<td style="text-align: right;">0.177</td>
+<td style="text-align: right;">0.1599</td>
+<td style="text-align: right;">15.73%</td>
 <td style="text-align: center;">—</td>
 <td style="text-align: left;">multiparent_blowup</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">Sparse Funnel (N=800, d=51)</td>
 <td style="text-align: left;">SVRG-Stein</td>
-<td style="text-align: right;">0.007</td>
-<td style="text-align: right;">0.9776</td>
-<td style="text-align: right;">46.64%</td>
+<td style="text-align: right;">0.005</td>
+<td style="text-align: right;">1.2414</td>
+<td style="text-align: right;">62.63%</td>
 <td style="text-align: center;">—</td>
 <td style="text-align: left;">—</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">Sparse Funnel (N=800, d=51)</td>
-<td style="text-align: left;">Mini-Batch SR-WeftVI (SVRG)</td>
-<td style="text-align: right;">0.741</td>
-<td style="text-align: right;">0.2317</td>
-<td style="text-align: right;">20.53%</td>
-<td style="text-align: center;">—</td>
-<td style="text-align: left;">multiparent_blowup</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">Sparse Funnel (N=800, d=51)</td>
-<td style="text-align: left;">Stein-IV</td>
-<td style="text-align: right;">0.144</td>
-<td style="text-align: right;">0.1220</td>
-<td style="text-align: right;">7.14%</td>
+<td style="text-align: left;">Mini-Batch SR-WeftVI (SVRG)</td>
+<td style="text-align: right;">0.124</td>
+<td style="text-align: right;">0.2450</td>
+<td style="text-align: right;">23.89%</td>
 <td style="text-align: center;">—</td>
-<td style="text-align: left;">—</td>
+<td style="text-align: left;">multiparent_blowup</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Sparse Funnel (N=800, d=51)</td>
+<td style="text-align: left;">Stein-IV</td>
+<td style="text-align: right;">0.109</td>
+<td style="text-align: right;">0.1192</td>
+<td style="text-align: right;">7.08%</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">—</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Sparse Funnel (N=800, d=51)</td>
 <td style="text-align: left;">SR-WeftVI</td>
-<td style="text-align: right;">0.822</td>
-<td style="text-align: right;">0.0146</td>
-<td style="text-align: right;">1.21%</td>
+<td style="text-align: right;">0.420</td>
+<td style="text-align: right;">0.0190</td>
+<td style="text-align: right;">1.12%</td>
 <td style="text-align: center;">Pass</td>
 <td style="text-align: left;">multiparent_blowup</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">Sparse Funnel (N=800, d=51)</td>
 <td style="text-align: left;">Stan NUTS (4x1000)</td>
 <td style="text-align: right;">0.629</td>
@@ -4760,7 +4810,7 @@ Table&nbsp;5: Panel B results across three clustered and centered-funnel logisti
 </figure>
 </div>
 </div>
-<p>Two regimes stand out in Figure&nbsp;4, Table&nbsp;4, and Table&nbsp;5. Whenever full-dataset evaluations fit comfortably in memory (<img src="https://latex.codecogs.com/png.latex?N%20%5Cle%2012%7B,%7D573"> across Panel A), full-batch <code>Stein-IV</code> (<code>37/47</code> <code>AccOK</code> in <code>5.80 s</code>, <code>0.035 s</code> median) and <code>SR-WeftVI</code> (<code>44/47</code> = <code>93.6%</code> <code>AccOK</code> in <code>9.55 s</code>, <code>0.079 s</code> median, <code>Med |z| = 0.0116</code>, <code>Med SD MAE = 0.68%</code>, 21.4x faster than <code>Stan NUTS</code> at <code>204.7 s</code>) dominate both <code>Stan ADVI</code> (<code>0/47</code> <code>AccOK</code> in <code>17.5 s</code>) and 16-epoch mini-batch estimators, because unstandardized corpus predictors (<code>earnings</code>, <code>kidiq</code>, <code>sblrc</code>) span <img src="https://latex.codecogs.com/png.latex?10%5E4%5Ctimes"> coordinate scales that full-batch L-BFGS resolves in a few dozen exact gradient calls. Within the 16-epoch subsampled budget, pairing stochastic IV with <code>fit_sr_vi(MiniBatchTarget)</code> improves both mini-batch estimators substantially: on Panel A, <code>Mini-Batch SR-WeftVI (WAIVES)</code> lifts <code>Panel WAIVES (8ch)</code> from <code>1/47</code> to <code>5/47</code> <code>AccOK</code> (<code>10/47</code> to <code>18/47</code> at <code>|z| &lt;= 0.25</code>) while cutting median <code>RMSE |z|</code> 3.35x (<code>1.981</code> to <code>0.591</code>), and <code>Mini-Batch SR-WeftVI (SVRG)</code> triples <code>SVRG-Stein</code> strict accuracy from <code>4/47</code> (<code>8.5%</code>) to <code>12/47</code> (<code>25.5%</code>). On Panel B, <code>Mini-Batch SR-WeftVI (WAIVES)</code> cuts <code>Panel WAIVES</code> posterior mean error on <code>large_logistic_t35_d120</code> (<img src="https://latex.codecogs.com/png.latex?N%20=%2012%7B,%7D000">, <img src="https://latex.codecogs.com/png.latex?d%20=%20120">) from <code>0.207</code> to <code>0.0988</code> in <code>0.293 s</code> (98x faster than 4-chain <code>Stan NUTS</code> at <code>28.7 s</code>), while on the sparse-group centered funnel <code>sparse_funnel_glmm_d51</code> (<img src="https://latex.codecogs.com/png.latex?N%20=%20800">, <img src="https://latex.codecogs.com/png.latex?d%20=%2051">, <img src="https://latex.codecogs.com/png.latex?%5Ctau_%7B%5Cmathrm%7Btrue%7D%7D%20=%200.04">), where single-chart <code>Stein-IV</code> (<code>|z| = 0.122</code>, <code>SD MAE = 7.15%</code>) and both <code>Stan ADVI</code> variants fail, shared-batch <code>multiparent_blowup</code> cuts mini-batch <code>RMSE |z|</code> more than fourfold (<code>0.975 -&gt; 0.223</code> for WAIVES and <code>0.978 -&gt; 0.232</code> for SVRG) and full-batch <code>SR-WeftVI</code> is the sole pure-VI method to pass strict <code>AccOK</code> (<code>RMSE |z| = 0.0146</code>, <code>SD MAE = 1.21%</code> in <code>0.822 s</code>).</p>
+<p>Two regimes stand out in Figure&nbsp;4, Table&nbsp;4, and Table&nbsp;5. Whenever full-dataset evaluations fit comfortably in memory (<img src="https://latex.codecogs.com/png.latex?N%20%5Cle%2012%7B,%7D573"> across Panel A), full-batch <code>Stein-IV</code> (<code>37/47</code> <code>AccOK</code> in <code>4.29 s</code>, <code>0.029 s</code> median) and <code>SR-WeftVI</code> (<code>46/47</code> = <code>97.9%</code> <code>AccOK</code> in <code>6.88 s</code>, <code>0.051 s</code> median, <code>Med |z| = 0.0116</code>, <code>Med SD MAE = 0.70%</code>, 29.8x faster than <code>Stan NUTS</code> at <code>204.7 s</code>) lead every variational estimator, while <code>Stan ADVI</code> scores <code>0/47</code> <code>AccOK</code> in <code>17.5 s</code>. Within the subsampled budget, replacing unweighted <code>Panel WAIVES (8ch)</code> (<code>1/47</code> <code>AccOK</code>, <code>Med |z| = 1.981</code>) with lagged importance-weighted <code>IW-WAIVES (8ch)</code> jumps strict accuracy to <code>20/47</code> (<code>42.6%</code>, <code>36/47</code> at <code>|z| &lt;= 0.25</code>, <code>Med |z| = 0.0274</code>, <code>Med SD MAE = 5.18%</code>) in <code>0.92 s</code>. Pairing with <code>fit_sr_vi(MiniBatchTarget)</code> completes all <code>47/47</code> models (<code>0</code> errors) and lifts <code>Mini-Batch SR-WeftVI (IW-WAIVES)</code> to <code>31/47</code> (<code>66.0%</code>) strict <code>AccOK</code> and <code>43/47</code> (<code>91.5%</code>) at <code>|z| &lt;= 0.25</code> in <code>2.21 s</code> (<code>0.040 s</code> median, <code>Med |z| = 0.0165</code>, <code>Med SD MAE = 3.25%</code>), and <code>Mini-Batch SR-WeftVI (SVRG)</code> to <code>32/47</code> (<code>68.1%</code>) <code>AccOK</code> in <code>1.90 s</code> (<code>0.034 s</code> median, <code>Med SD MAE = 2.57%</code>). On Panel B, <code>IW-WAIVES (8ch)</code> cuts <code>Panel WAIVES</code> posterior mean error on <code>large_logistic_t35_d120</code> (<img src="https://latex.codecogs.com/png.latex?N%20=%2012%7B,%7D000">, <img src="https://latex.codecogs.com/png.latex?d%20=%20120">) from <code>0.115</code> (<code>SD MAE = 35.5%</code>) to <code>0.0492</code> (<code>SD MAE = 9.04%</code>) in <code>0.034 s</code>, and <code>Mini-Batch SR-WeftVI (IW-WAIVES)</code> reaches <code>RMSE |z| = 0.0631</code> and <code>SD MAE = 7.46%</code> in <code>0.093 s</code> (308x faster than 4-chain <code>Stan NUTS</code> at <code>28.7 s</code>, while full-batch <code>SR-WeftVI</code> passes strict <code>AccOK</code> at <code>|z| = 0.0100</code>, <code>SD MAE = 1.07%</code> in <code>2.97 s</code>). On <code>hier_funnel_glmm_d61</code> (<img src="https://latex.codecogs.com/png.latex?N%20=%204%7B,%7D000">, <img src="https://latex.codecogs.com/png.latex?d%20=%2061">), <code>Mini-Batch SR-WeftVI (IW-WAIVES)</code> reaches <code>RMSE |z| = 0.0955</code> in <code>0.259 s</code>, and on the sparse-group centered funnel <code>sparse_funnel_glmm_d51</code> (<img src="https://latex.codecogs.com/png.latex?N%20=%20800">, <img src="https://latex.codecogs.com/png.latex?d%20=%2051">, <img src="https://latex.codecogs.com/png.latex?%5Ctau_%7B%5Cmathrm%7Btrue%7D%7D%20=%200.04">), where single-chart <code>Stein-IV</code> (<code>|z| = 0.119</code>, <code>SD MAE = 7.08%</code>) and both <code>Stan ADVI</code> variants fail, shared-batch <code>multiparent_blowup</code> cuts mini-batch <code>RMSE |z|</code> sixfold (<code>1.076</code> and <code>0.955</code> down to <code>0.160</code> in <code>0.177 s</code>) while full-batch <code>SR-WeftVI</code> passes strict <code>AccOK</code> (<code>RMSE |z| = 0.0190</code>, <code>SD MAE = 1.12%</code>, <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D%20=%200.035">) in <code>0.420 s</code>, ahead of 4-chain <code>Stan NUTS</code> (<code>0.629 s</code>).</p>
 </section>
 </section>
 <section id="how-weftmc.diagnose-diagnoses-parameterizations-without-running-mcmc" class="level2">
@@ -9937,7 +9987,7 @@ font-style: inherit;">1.00</span>,     <span class="fl" style="color: #AD0000;
 background-color: null;
 font-style: inherit;">1.00</span>,        <span class="fl" style="color: #AD0000;
 background-color: null;
-font-style: inherit;">0.80</span>,        <span class="fl" style="color: #AD0000;
+font-style: inherit;">0.90</span>,        <span class="fl" style="color: #AD0000;
 background-color: null;
 font-style: inherit;">0.78</span>,           <span class="fl" style="color: #AD0000;
 background-color: null;
@@ -11009,11 +11059,11 @@ Table&nbsp;2: Head-to-head corpus summary (<code>corpus-169-summary.csv</code>) 
 <td style="text-align: right;">—</td>
 <td style="text-align: right;">—</td>
 <td style="text-align: right;">55/58</td>
-<td style="text-align: right;">10.4 + 0.0</td>
-<td style="text-align: right;">10.4</td>
-<td style="text-align: right;">0.071</td>
-<td style="text-align: right;">0.011</td>
-<td style="text-align: right;">0.71</td>
+<td style="text-align: right;">8.8 + 0.0</td>
+<td style="text-align: right;">8.8</td>
+<td style="text-align: right;">0.045</td>
+<td style="text-align: right;">0.012</td>
+<td style="text-align: right;">0.74</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">PosteriorDB (58)</td>
@@ -11099,10 +11149,10 @@ Table&nbsp;2: Head-to-head corpus summary (<code>corpus-169-summary.csv</code>) 
 <td style="text-align: right;">59/59</td>
 <td style="text-align: right;">—</td>
 <td style="text-align: right;">—</td>
-<td style="text-align: right;">47/59</td>
-<td style="text-align: right;">60.6 + 0.0</td>
-<td style="text-align: right;">60.6</td>
-<td style="text-align: right;">0.082</td>
+<td style="text-align: right;">51/59</td>
+<td style="text-align: right;">31.8 + 0.0</td>
+<td style="text-align: right;">31.8</td>
+<td style="text-align: right;">0.060</td>
 <td style="text-align: right;">0.014</td>
 <td style="text-align: right;">1.25</td>
 </tr>
@@ -11187,13 +11237,13 @@ Table&nbsp;2: Head-to-head corpus summary (<code>corpus-169-summary.csv</code>) 
 <tr class="odd">
 <td style="text-align: left;">Discourse All (111)</td>
 <td style="text-align: left;">SR-WeftVI</td>
-<td style="text-align: right;">110/111 (1 T/O)</td>
+<td style="text-align: right;">111/111</td>
 <td style="text-align: right;">—</td>
 <td style="text-align: right;">—</td>
 <td style="text-align: right;">—</td>
-<td style="text-align: right;">452.9 + 0.0</td>
-<td style="text-align: right;">452.9</td>
-<td style="text-align: right;">0.392</td>
+<td style="text-align: right;">219.3 + 0.0</td>
+<td style="text-align: right;">219.3</td>
+<td style="text-align: right;">0.374</td>
 <td style="text-align: right;">—</td>
 <td style="text-align: right;">—</td>
 </tr>
@@ -11258,7 +11308,7 @@ Table&nbsp;2: Head-to-head corpus summary (<code>corpus-169-summary.csv</code>) 
 </div>
 <p>In Figure&nbsp;4 and Table&nbsp;2, 4-chain <code>WeftMC</code> ties <code>Stan NUTS</code> at the top of the accuracy table (<code>112/117</code> <code>AccOK</code>: <code>56/58</code> on PosteriorDB in <code>82.6 s</code> and <code>56/59</code> on Discourse Ref in <code>254.2 s</code>, completing <code>59/59</code> reference models in <code>336.8 s</code> combined versus <code>498.1 s</code> for <code>Stan NUTS</code>) while leading every MCMC sampler on strict mixing (<code>56/58</code> and <code>56/59</code> <code>MixOK</code>, <code>70/111</code> across all Discourse models) and health-checked mixing (<code>55/58</code> and <code>53/59</code> <code>Hlth+Mix</code>, <code>60/111</code> across all Discourse models vs <code>52/111</code> for <code>Stan NUTS</code> and <code>49/111</code> for <code>Nutpie</code>). Meanwhile, <code>WeftMC 80x50</code> is the fastest MCMC configuration across both suites (<code>111/117</code> <code>AccOK</code> in <code>156.2 s</code> combined). It finishes PosteriorDB (<img src="https://latex.codecogs.com/png.latex?n%20=%2058">) in <code>29.2 s</code> (<code>8.1 s</code> VI + <code>21.1 s</code> MCMC, <code>0.092 s</code> median) with <code>56/58</code> <code>AccOK</code> and <code>54/58</code> <code>Hlth+Mix</code> (2.83x faster than 4-chain <code>WeftMC</code> at <code>82.6 s</code>, 3.38x faster than <code>Nutpie</code> at <code>98.4 s</code>, and 7.88x faster than <code>Stan NUTS</code> at <code>229.6 s</code>). Across all 111 Stan Discourse models, <code>WeftMC 80x50</code> completes <code>106/111</code> (<code>5</code> timeouts, <code>0</code> errors) in <code>1,450.0 s</code> with the lowest median runtime (<code>0.821 s</code>), ahead of <code>Nutpie</code> (<code>101/111</code> in <code>1,536.4 s</code>, <code>0.856 s</code> median, <code>6</code> timeouts), <code>Stan NUTS</code> (<code>98/111</code> in <code>2,344.9 s</code>, <code>1.509 s</code> median, <code>11</code> timeouts), and 4-chain <code>WeftMC</code> (<code>98/111</code> in <code>2,446.2 s</code>, <code>10</code> timeouts). On the 59 converged-reference Discourse models, <code>WeftMC 80x50</code> completes <code>59/59</code> with the lowest MCMC-only runtime (<code>91.9 s</code>, <code>127.1 s</code> total vs <code>112.5 s</code> for <code>Nutpie</code> with <code>1</code> error) and <code>55/59</code> <code>AccOK</code> (<code>11/13</code> on the divergent subset vs <code>Nutpie</code>’s <code>9/13</code>).</p>
 <p>Where do 50-draw chains fall short? On GPs and state-space models with integrated autocorrelation times <img src="https://latex.codecogs.com/png.latex?%5Ctau_%7B%5Cmathrm%7Bint%7D%7D"> around 15 to 30 (<code>gp_pois_regr</code>, <code>mcycle_gp</code>, <code>d_26425</code>), 50 steps cover only two or three correlation lengths per chain. Averaging across 80 dispersed starting points still recovers posterior means and standard deviations (<code>56/58</code> and <code>55/59</code> <code>AccOK</code>), so the trade-off lands in effective sample size and strict mixing: 4-chain <code>WeftMC</code> passes <code>MixOK</code> on <code>70/111</code> Discourse models (<code>56/59</code> reference) versus <code>60/111</code> (<code>47/59</code> reference) for <code>WeftMC 80x50</code>, where slow mixers either finish with <img src="https://latex.codecogs.com/png.latex?%5Cmin%20%5Cmathrm%7BESS%7D_%7B%5Cmathrm%7Bbulk%7D%7D%20%5Cin%20%5B140,%20350%5D%20%3C%20400"> or nested <img src="https://latex.codecogs.com/png.latex?%5Cwidehat%7BR%7D"> just above <img src="https://latex.codecogs.com/png.latex?1.01">. Raising the per-chain budget from 50 draws to 100 closes that gap on slow mixers.</p>
-<p>At zero MCMC cost, <code>SR-WeftVI</code> reaches <code>102/117</code> (<code>87.2%</code>) <code>AccOK</code> in <code>71.0 s</code> combined (<code>55/58</code> on PosteriorDB in <code>10.4 s</code>, <code>0.071 s</code> median, <code>Med |z| = 0.011</code>, <code>Med SE = 0.71%</code>; <code>47/59</code> on Discourse in <code>60.6 s</code>, <code>0.082 s</code> median, <code>Med |z| = 0.014</code>, <code>Med SE = 1.25%</code>), including <code>13/20</code> divergent models where <code>Stan ADVI</code> (<code>8/117</code> in <code>59.9 s</code>) and baseline <code>WeftVI</code> (<code>41/117</code> in <code>28.1 s</code>) both score <code>0/20</code>. Section 3.1 outlines how <code>SR-WeftVI</code> resolves those singularities, and <a href="../../posts/post-15-stein-iv-auto-reparam/stein-iv-auto-reparam.html">Post 15</a> gives the full derivation, ablation, and head-to-head comparison against mini-batch VI and gold-standard HMC.</p>
+<p>At zero MCMC cost, <code>SR-WeftVI</code> completes all 169 corpus models (<code>58/58</code> PosteriorDB and <code>111/111</code> Stan Discourse, <code>0</code> timeouts, <code>0</code> errors) and reaches <code>106/117</code> (<code>90.6%</code>) <code>AccOK</code> in <code>40.6 s</code> combined (<code>55/58</code> on PosteriorDB in <code>8.8 s</code>, <code>0.045 s</code> median, <code>Med |z| = 0.012</code>, <code>Med SE = 0.74%</code>; <code>51/59</code> on Discourse in <code>31.8 s</code>, <code>0.060 s</code> median, <code>Med |z| = 0.014</code>, <code>Med SE = 1.25%</code>), including <code>15/20</code> divergent models (<code>11/13</code> on Discourse, ahead of 4-chain <code>Nutpie</code>’s <code>9/13</code>) where <code>Stan ADVI</code> (<code>8/117</code> in <code>59.9 s</code>) and baseline <code>WeftVI</code> (<code>41/117</code> in <code>28.1 s</code>) both score <code>0/20</code>. Section 3.1 outlines how <code>SR-WeftVI</code> resolves those singularities, and <a href="../../posts/post-15-stein-iv-auto-reparam/stein-iv-auto-reparam.html">Post 15</a> gives the full derivation, ablation, and head-to-head comparison against mini-batch VI and gold-standard HMC.</p>
 </section>
 </section>
 <section id="variational-inference-and-structural-diagnostics" class="level2">
@@ -11885,7 +11935,30 @@ background-color: null;
 font-style: inherit;">=</span><span class="dv" style="color: #AD0000;
 background-color: null;
 font-style: inherit;">2026</span>)</span>
-<span id="cb9-13">vi_sr_mb <span class="op" style="color: #5E5E5E;
+<span id="cb9-13">vi_iw <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> fit_vi(mb, epochs<span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span><span class="fl" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">16.0</span>, rank<span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span><span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">20</span>, method<span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span><span class="st" style="color: #20794D;
+background-color: null;
+font-style: inherit;">"iw_waives"</span>, chains<span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span><span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">8</span>, seed<span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span><span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">2026</span>)</span>
+<span id="cb9-14">vi_sr_mb <span class="op" style="color: #5E5E5E;
 background-color: null;
 font-style: inherit;">=</span> fit_sr_vi(mb, epochs<span class="op" style="color: #5E5E5E;
 background-color: null;
@@ -11908,7 +11981,7 @@ background-color: null;
 font-style: inherit;">=</span><span class="dv" style="color: #AD0000;
 background-color: null;
 font-style: inherit;">2026</span>)</span></code></pre></div></div>
-<p>Passing a <code>MiniBatchTarget</code> to <code>fit_sr_vi</code> (<code>transport="sr"</code>, <code>optimizer="slbfgs_adamw"</code>, <code>psis_mode="control_variate"</code>) layers three singularity-resolution steps onto either <code>method="waives"</code> or <code>method="svrg"</code> without full-dataset optimization sweeps: single-batch 3-point curvature differencing cancels batch likelihood noise out of <img src="https://latex.codecogs.com/png.latex?H_B(v%20+%201)%20-%20H_B(v)"> to discover a multi-parent Rao–Blackwell blow-up before optimization, a coordinate-bounded monotone shared-batch sL-BFGS pilot locates the pulled-back mode with child coordinates frozen at <img src="https://latex.codecogs.com/png.latex?%5Cxi_%7B%5Cmathrm%7Bchild%7D%7D%20=%200">, and an anchor-plus-score linear control variate estimates PSIS log-ratios across 3–6 shared batches from one full-data anchor evaluation (<a href="../../posts/post-15-stein-iv-auto-reparam/stein-iv-auto-reparam.html">Post 15</a>).</p>
+<p>Passing a <code>MiniBatchTarget</code> to <code>fit_sr_vi</code> (<code>transport="sr"</code>, <code>optimizer="slbfgs_adamw"</code>, <code>psis_mode="control_variate"</code>, routing <code>method="waives"</code> to lagged importance-weighted <code>IW-WAIVES</code>) combines subsampled mode and curvature localization with importance-weighted tail rebalancing: single-batch 3-point curvature differencing cancels batch likelihood noise out of <img src="https://latex.codecogs.com/png.latex?H_B(v%20+%201)%20-%20H_B(v)"> to discover a multi-parent Rao–Blackwell blow-up before optimization, a coordinate-bounded monotone shared-batch sL-BFGS pilot (followed by correlation-whitened shared-subsample Hessian preconditioning for <img src="https://latex.codecogs.com/png.latex?d%20%5Cle%2024">) locates unscaled regression modes with child coordinates frozen at <img src="https://latex.codecogs.com/png.latex?%5Cxi_%7B%5Cmathrm%7Bchild%7D%7D%20=%200">, lagged antithetic importance weights de-bias skewed means and global tail covariance across independent mini-batch windows, and an anchor-plus-score linear control variate audits PSIS <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D"> on a Sobol QMC pool from one full-data anchor evaluation (<a href="../../posts/post-15-stein-iv-auto-reparam/stein-iv-auto-reparam.html">Post 15</a>).</p>
 <p>I tested these estimators on a clustered binomial-logistic model with <img src="https://latex.codecogs.com/png.latex?N%20=%2040%7B,%7D000"> rows: <img src="https://latex.codecogs.com/png.latex?10"> collinear fixed effects coupled to <img src="https://latex.codecogs.com/png.latex?J%20%5Cin%20%5C%7B240,%20690%5C%7D"> group intercepts (<img src="https://latex.codecogs.com/png.latex?d%20=%20250"> and <img src="https://latex.codecogs.com/png.latex?700">), with Student-<img src="https://latex.codecogs.com/png.latex?t_%7B3.5%7D"> covariate leverage so that <img src="https://latex.codecogs.com/png.latex?%5CSigma_%7B%5Cmathrm%7BSG%7D%7D%20%5Cne%20H"> (Figure&nbsp;6 and Table&nbsp;3). The reference <img src="https://latex.codecogs.com/png.latex?%5Cpi_%7B%5Cmathrm%7Bref%7D%7D"> is the exact full-data Laplace approximation.</p>
 <div class="cell">
 <details class="code-fold">
@@ -19194,7 +19267,7 @@ Table&nbsp;6: Baseline vs advisor-reparameterized SIR benchmarks (<code>sir-benc
 <section id="when-to-use-what" class="level2">
 <h2 class="anchored" data-anchor-id="when-to-use-what">6. When to Use What</h2>
 <p>On multi-core machines, <code>weftmc.sample_ensemble</code> (<code>chains=80, draws=50, threads="max"</code>, ~20 pooled NUTS warmup steps or weight-tail-scaled MTM warmup) is the fastest MCMC entrypoint across the 169-model corpus (<code>29.2 s</code> on PosteriorDB, <code>1,450.0 s</code> and <code>0.821 s</code> median across all 111 Discourse models with <code>106/111</code> completed and <code>0</code> errors; <code>2.48x</code> geomean speedup over CmdStan NUTS and <code>1.37x</code> over Nutpie) while reaching <code>111/117</code> <code>AccOK</code>. Use it as the default MCMC run whenever integrated autocorrelation time <img src="https://latex.codecogs.com/png.latex?%5Ctau_%7B%5Cmathrm%7Bint%7D%7D%20%5Clesssim%2015"> (or bump <code>draws</code> to <code>100</code> on slower mixers), and check mixing and trajectory health with <img src="https://latex.codecogs.com/png.latex?16%20%5Ctimes%205"> nested <img src="https://latex.codecogs.com/png.latex?%5Cwidehat%7BR%7D"> and <code>fit_80.health()</code>. When single-chain trajectories need hundreds of transitions to clear <img src="https://latex.codecogs.com/png.latex?%5Cmathrm%7BESS%7D_%7B%5Cmathrm%7Bbulk%7D%7D%20%5Cge%20400"> on high-autocorrelation GPs, stiff ODEs, or state-space models (<img src="https://latex.codecogs.com/png.latex?%5Ctau_%7B%5Cmathrm%7Bint%7D%7D%20%5Capprox%2015%5Ctext%7B%E2%80%93%7D30">), 4-chain <code>weftmc.sample_stan</code> (<code>4 x 1,000</code>) ties <code>Stan NUTS</code> at <code>112/117</code> <code>AccOK</code> (<code>336.8 s</code> vs <code>498.1 s</code>) and reaches the highest strict <code>MixOK</code> (<code>70/111</code>) and <code>Hlth+Mix</code> (<code>60/111</code>) rates across all 111 Discourse models, while switching automatically to density-only multiple-try Metropolis whenever <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D%20%3C%200.5">.</p>
-<p>When you want fast screening or zero-MCMC posterior draws, <code>weftmc.fit_sr_vi</code> (<code>refine="never"</code>) hits <code>102/117</code> (<code>87.2%</code>) strict moment accuracy in <code>71.0 s</code> across PosteriorDB and Stan Discourse, including <code>13/20</code> divergent models where <code>Stan ADVI</code> and baseline pure VI score <code>0/20</code>, and raises <code>WeftDiagnosticWarning</code> (with a reliability header on <code>format_posterior_table()</code>) whenever <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D%20%3E%200.7">. If <code>vi.psis["k_hat"]</code> stays elevated on non-Gaussian GP latent fields, saturating ODEs, or heavy Cauchy tails, <code>fit_vi(..., refine="auto")</code> adds short C++17 Stein-chart (or diagonal-frame) NUTS refinement, <code>diagnose()</code> prints <code>s2z</code> ridges, Stan-source-calibrated and per-element centering weights <img src="https://latex.codecogs.com/png.latex?%5Clambda_g">, and nonlinear boundary lever arms in milliseconds, and <code>reparameterize_stan</code> (<code>weftmc reparam --guided</code>) emits exact Stan 2.36+ <code>jacobian +=</code> rewrites. On large-<img src="https://latex.codecogs.com/png.latex?N"> streams (<img src="https://latex.codecogs.com/png.latex?N%20=%2040%7B,%7D000">) and 2,000-subject ctsem models (<img src="https://latex.codecogs.com/png.latex?d%20=%20580">–<img src="https://latex.codecogs.com/png.latex?2%7B,%7D162">), <code>MiniBatchTarget</code> fits <img src="https://latex.codecogs.com/png.latex?O(d%20%5Ccdot%20r)"> approximations with <code>fit_vi</code> or <code>fit_sr_vi</code> (Panel WAIVES or SVRG-Stein) in under a minute.</p>
+<p>When you want fast screening or zero-MCMC posterior draws, <code>weftmc.fit_sr_vi</code> (<code>refine="never"</code>) completes all <code>169/169</code> corpus models and hits <code>106/117</code> (<code>90.6%</code>) strict moment accuracy in <code>40.6 s</code> across PosteriorDB and Stan Discourse, including <code>15/20</code> divergent models where <code>Stan ADVI</code> and baseline pure VI score <code>0/20</code>, and raises <code>WeftDiagnosticWarning</code> (with a reliability header on <code>format_posterior_table()</code>) whenever <img src="https://latex.codecogs.com/png.latex?%5Chat%7Bk%7D%20%3E%200.7">. If <code>vi.psis["k_hat"]</code> stays elevated on non-Gaussian GP latent fields, saturating ODEs, or multimodal surfaces, <code>fit_vi(..., refine="auto")</code> adds short C++17 Stein-chart (or diagonal-frame) NUTS refinement, <code>diagnose()</code> prints <code>s2z</code> ridges, Stan-source-calibrated and per-element centering weights <img src="https://latex.codecogs.com/png.latex?%5Clambda_g">, and nonlinear boundary lever arms in milliseconds, and <code>reparameterize_stan</code> (<code>weftmc reparam --guided</code>) emits exact Stan 2.36+ <code>jacobian +=</code> rewrites. On large-<img src="https://latex.codecogs.com/png.latex?N"> streams (<img src="https://latex.codecogs.com/png.latex?N%20=%2040%7B,%7D000">) and 2,000-subject ctsem models (<img src="https://latex.codecogs.com/png.latex?d%20=%20580">–<img src="https://latex.codecogs.com/png.latex?2%7B,%7D162">), <code>MiniBatchTarget</code> fits <img src="https://latex.codecogs.com/png.latex?O(d%20%5Ccdot%20r)"> approximations with <code>fit_vi</code> or <code>fit_sr_vi</code> (<code>IW-WAIVES</code>, <code>Panel WAIVES</code>, or <code>SVRG-Stein</code>) in under a minute.</p>
 <p>All three full-batch entrypoints accept a <code>.stan</code> file, a compiled BridgeStan <code>_model.so</code>, or an inline Stan program string directly:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb28" style="background: #f1f3f5;"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><span class="im" style="color: #00769E;
 background-color: null;

@@ -278,8 +278,8 @@ window.Quarto = {
 \mathbb{E}_{x \sim \mathcal{N}(m, \Sigma)}\!\left[(x - m)\,\nabla_x \log \pi(x)^\top\right] = -I_d, \qquad \mathbb{E}_{x \sim \mathcal{N}(m, \Sigma)}\!\left[-\nabla_x^2 \log \pi(x)\right] = \Sigma^{-1}.
 \]</span></p>
 <p>Fitting Gaussian variational approximations through this identity goes back to Opper and Archambeau <span class="citation" data-cites="opper2009">(<a href="#ref-opper2009" role="doc-biblioref">Opper and Archambeau 2009</a>)</span>, with recent score-based Gaussian methods including Gaussian Score Matching VI (GSM-VI) <span class="citation" data-cites="modi2023">(<a href="#ref-modi2023" role="doc-biblioref">Modi et al. 2023</a>)</span>, Batch and Match (BaM) <span class="citation" data-cites="cai2024">(<a href="#ref-cai2024" role="doc-biblioref">Cai et al. 2024</a>)</span>, and Fisher-divergence HMC preconditioning <span class="citation" data-cites="seyboldt2026">(<a href="#ref-seyboldt2026" role="doc-biblioref">Seyboldt et al. 2026</a>)</span>. Several other pieces come straight from published work as well: quasi-Newton pilots and importance resampling follow Pathfinder <span class="citation" data-cites="zhang2022">(<a href="#ref-zhang2022" role="doc-biblioref">Zhang et al. 2022</a>)</span>, Pareto-smoothed importance sampling (PSIS) tail shape diagnostics <span class="math inline">\(\hat{k}\)</span> follow <span class="citation" data-cites="yao2018">Yao et al. (<a href="#ref-yao2018" role="doc-biblioref">2018</a>)</span> and <span class="citation" data-cites="vehtari2024">Vehtari et al. (<a href="#ref-vehtari2024" role="doc-biblioref">2024</a>)</span>, weak-form bump test functions as instrumental variables for noisy SDEs come from Weak SINDy <span class="citation" data-cites="messenger2021wsindy">(<a href="#ref-messenger2021wsindy" role="doc-biblioref">Messenger and Bortz 2021</a>)</span> and WAIVES <span class="citation" data-cites="ruzayqat2026waives">(<a href="#ref-ruzayqat2026waives" role="doc-biblioref">Ruzayqat et al. 2026</a>)</span>, algebraic blow-up of singular parameter cones and normal-crossing tail forms come from Watanabe’s singular learning theory <span class="citation" data-cites="watanabe2009">(<a href="#ref-watanabe2009" role="doc-biblioref">Watanabe 2009</a>)</span>, coordinate skewness and tail warps use the Sinh-Arcsinh family of Jones and Pewsey <span class="citation" data-cites="jones2009sas">(<a href="#ref-jones2009sas" role="doc-biblioref">Jones and Pewsey 2009</a>)</span>, and multi-chart importance pooling uses deterministic defensive mixtures <span class="citation" data-cites="owen2000is">(<a href="#ref-owen2000is" role="doc-biblioref">Owen and Zhou 2000</a>)</span>.</p>
-<p>On top of those ingredients, WeftMC makes specific algorithmic choices for black-box Stan models. In the Gaussian pass (<code>Stein-IV</code>), each probe <span class="math inline">\(u_k\)</span> splits into an instrument <span class="math inline">\(z_k\)</span> and independent noise <span class="math inline">\(\varepsilon_k\)</span> so selecting a low-rank residual subspace <span class="math inline">\(Q_k\)</span> from <span class="math inline">\(K \ll d\)</span> probes does not bias residual diagonal precisions downward on the orthogonal complement. Forty-eight mirrored gradient evaluations then test log-curvature asymmetry across the mean to detect hierarchical scale parents at any dimension <span class="math inline">\(d\)</span>, supplemented on multi-block centered hierarchies by 3-point per-block curvature differencing that separates likelihood curvature from additive exponential parent precisions to construct an <span class="math inline">\(O(d)\)</span> Rao–Blackwell blow-up pull-back. On large-<span class="math inline">\(N\)</span> mini-batch streams, WeftMC turns single-trajectory WAIVES into a short-horizon multi-chain panel IV across 8 to 16 dispersed SGD chains (avoiding the <span class="math inline">\(\Sigma_{\mathrm{SG}} \ne P_w\)</span> stationary-covariance bias of <span class="citation" data-cites="mandt2017sgd">Mandt et al. (<a href="#ref-mandt2017sgd" role="doc-biblioref">2017</a>)</span>), pairs replayable batches with two-fold cross-fitted <code>SVRG-Stein</code> <span class="citation" data-cites="johnson2013svrg">(<a href="#ref-johnson2013svrg" role="doc-biblioref">Johnson and Zhang 2013</a>)</span>, and extends <code>fit_sr_vi</code> to <code>MiniBatchTarget</code> through single-batch blow-up discovery, a pulled-back monotone sL-BFGS mode pilot, and anchor-plus-score linear control-variate PSIS-SIR.</p>
-<p>From that fitted <span class="math inline">\(O(d \cdot r)\)</span> operator, <code>weftmc.fit_vi</code> (<code>refine="auto"</code>) gates short 4-chain C++17 NUTS trajectories on PSIS <span class="math inline">\(\hat{k} &gt; 0.5\)</span> (running in the active chart or pulled-back blow-up coordinates, and falling back to a diagonal frame with transient metric adaptation when <span class="math inline">\(d \ge 12\)</span> and the underlying Gaussian chart fails its held-out log-ratio dispersion audit), while strictly MCMC-free <code>SR-WeftVI</code> (<code>weftmc.fit_sr_vi</code>, <code>refine="never"</code>) combines L-BFGS funnel-neck arrest, blow-up versus Woodbury chart selection, Sinh-Arcsinh warps, a Sobol QMC chart atlas, and forward-density latent adaptive importance sampling to pass <code>102/117</code> (<code>87.2%</code>) reference benchmarks in <code>71.0 s</code> (<code>0.071 s</code> and <code>0.082 s</code> medians) with zero MCMC transitions (heading posterior tables with <span class="math inline">\(\hat{k}\)</span>, proposal-pool ESS, and distinct-draw counts and raising <code>WeftDiagnosticWarning</code> whenever <span class="math inline">\(\hat{k} &gt; 0.7\)</span>). Finally, <code>weftmc.diagnose</code> reads closed-form variance-inflation ratios <span class="math inline">\(\rho_j\)</span>, Stan-source-calibrated and per-element centering weights <span class="math inline">\(\hat{\lambda}_g\)</span>, and nonlinear link lever arms off <span class="math inline">\(B_0\)</span> in <span class="math inline">\(O(d \cdot r)\)</span> operations, and <code>weftmc.reparameterize_stan</code> rewrites Stan 2.36+ <code>parameters</code> blocks with exact <code>jacobian +=</code> reconstructions in <code>transformed parameters</code> while leaving <code>model</code> untouched. Sections 2, 3, and 4 go through each part in turn.</p>
+<p>On top of those ingredients, WeftMC makes specific algorithmic choices for black-box Stan models. In the Gaussian pass (<code>Stein-IV</code>), each probe <span class="math inline">\(u_k\)</span> splits into an instrument <span class="math inline">\(z_k\)</span> and independent noise <span class="math inline">\(\varepsilon_k\)</span> so selecting a low-rank residual subspace <span class="math inline">\(Q_k\)</span> from <span class="math inline">\(K \ll d\)</span> probes does not bias residual diagonal precisions downward on the orthogonal complement. Forty-eight mirrored gradient evaluations then test log-curvature asymmetry across the mean to detect hierarchical scale parents at any dimension <span class="math inline">\(d\)</span>, supplemented on multi-block centered hierarchies by 3-point per-block curvature differencing that separates likelihood curvature from additive exponential parent precisions to construct an <span class="math inline">\(O(d)\)</span> Rao–Blackwell blow-up pull-back. On large-<span class="math inline">\(N\)</span> mini-batch streams, WeftMC turns single-trajectory WAIVES into a short-horizon multi-chain panel IV across 8 to 16 dispersed SGD chains (avoiding the <span class="math inline">\(\Sigma_{\mathrm{SG}} \ne P_w\)</span> stationary-covariance bias of <span class="citation" data-cites="mandt2017sgd">Mandt et al. (<a href="#ref-mandt2017sgd" role="doc-biblioref">2017</a>)</span>), reweights lagged antithetic micro-burst windows by control-variate importance weights (<code>IW-WAIVES</code>) to de-bias skewed means and tail covariance without leaking mini-batch gradient noise, pairs replayable batches with two-fold cross-fitted <code>SVRG-Stein</code> <span class="citation" data-cites="johnson2013svrg">(<a href="#ref-johnson2013svrg" role="doc-biblioref">Johnson and Zhang 2013</a>)</span>, and extends <code>fit_sr_vi</code> to <code>MiniBatchTarget</code> through single-batch blow-up discovery, pulled-back monotone sL-BFGS and <span class="math inline">\(d \le 24\)</span> shared-subsample Hessian preconditioning, and Sobol QMC control-variate PSIS.</p>
+<p>From that fitted <span class="math inline">\(O(d \cdot r)\)</span> operator, <code>weftmc.fit_vi</code> (<code>refine="auto"</code>) gates short 4-chain C++17 NUTS trajectories on PSIS <span class="math inline">\(\hat{k} &gt; 0.5\)</span> (running in the active chart or pulled-back blow-up coordinates, and falling back to a diagonal frame with transient metric adaptation when <span class="math inline">\(d \ge 12\)</span> and the underlying Gaussian chart fails its held-out log-ratio dispersion audit), while strictly MCMC-free <code>SR-WeftVI</code> (<code>weftmc.fit_sr_vi</code>, <code>refine="never"</code>) combines L-BFGS funnel-neck arrest, blow-up versus Woodbury chart selection, Sinh-Arcsinh warps, a Sobol QMC chart atlas, and forward-density latent adaptive importance sampling to complete all <code>169/169</code> corpus models and pass <code>106/117</code> (<code>90.6%</code>) reference benchmarks in <code>40.6 s</code> (<code>0.045 s</code> and <code>0.060 s</code> medians) with zero MCMC transitions (heading posterior tables with <span class="math inline">\(\hat{k}\)</span>, proposal-pool ESS, and distinct-draw counts and raising <code>WeftDiagnosticWarning</code> whenever <span class="math inline">\(\hat{k} &gt; 0.7\)</span>). Finally, <code>weftmc.diagnose</code> reads closed-form variance-inflation ratios <span class="math inline">\(\rho_j\)</span>, Stan-source-calibrated and per-element centering weights <span class="math inline">\(\hat{\lambda}_g\)</span>, and nonlinear link lever arms off <span class="math inline">\(B_0\)</span> in <span class="math inline">\(O(d \cdot r)\)</span> operations, and <code>weftmc.reparameterize_stan</code> rewrites Stan 2.36+ <code>parameters</code> blocks with exact <code>jacobian +=</code> reconstructions in <code>transformed parameters</code> while leaving <code>model</code> untouched. Sections 2, 3, and 4 go through each part in turn.</p>
 </section>
 <section id="inside-weftmc.fit_vi-and-fit_sr_vi-stein-iv-precision-funnel-transports-mini-batch-iv-and-singularity-resolved-pure-vi" class="level2">
 <h2 class="anchored" data-anchor-id="inside-weftmc.fit_vi-and-fit_sr_vi-stein-iv-precision-funnel-transports-mini-batch-iv-and-singularity-resolved-pure-vi">2. Inside <code>weftmc.fit_vi</code> and <code>fit_sr_vi</code>: Stein-IV Precision, Funnel Transports, Mini-Batch IV, and Singularity-Resolved Pure VI</h2>
@@ -573,7 +573,7 @@ d_{p, j} = \frac{1}{2}\left[\log\sqrt{\bigl(z_{p, j}\,g_{z, p, j}^+\bigr)^2 + \e
 \]</span></p>
 <p>For any symmetric density in whitened space (Gaussian, Student-<span class="math inline">\(t\)</span>, or symmetric logistic), the directional virial terms at <span class="math inline">\(+z_p\)</span> and <span class="math inline">\(-z_p\)</span> have identical distributions, so <span class="math inline">\(d_{p, j}\)</span> has mean zero. Under a hierarchical funnel <span class="math inline">\(\tilde{z}_j = e^{\frac{1}{2} c_{j a} z_a} z_j\)</span>, flipping <span class="math inline">\(z_p \mapsto -z_p\)</span> flips the sign of the parent displacement <span class="math inline">\(z_{p, a}\)</span>, multiplying conditional precision along child <span class="math inline">\(j\)</span> at <span class="math inline">\(+z_p\)</span> and dividing it at <span class="math inline">\(-z_p\)</span>. Greedy orthogonalized regression of active child columns <span class="math inline">\(d_{:, j}\)</span> on candidate parent coordinates <span class="math inline">\(z_{:, a}\)</span> picks out up to <span class="math inline">\(\min(\max(r, 4), 8)\)</span> scale parents <span class="math inline">\(S_{\mathrm{parents}}\)</span> and their modulated children <span class="math inline">\(S_{\mathrm{fibers}}\)</span> at any dimension <span class="math inline">\(d\)</span> within that fixed 48-gradient budget.</p>
 <p>When scale parents and modulated children are found, WeftMC decouples the parent columns in <span class="math inline">\(B_0\)</span> so parents precede children cleanly, then fits a triangular hierarchical transport with per-parent shift and skewness and a parent-to-child scale matrix <span class="math inline">\(C \in \mathbb{R}^{|S_{\mathrm{fibers}}| \times |S_{\mathrm{parents}}|}\)</span> via proximal L-BFGS in <span class="math inline">\(O(d \cdot r)\)</span> operations. When no scale parent appears yet non-Gaussian score residuals remain, WeftMC fits a coupled nonlinear warp inside the top singular subspace of <span class="math inline">\(g_{z, p}^\pm \mp z_p\)</span> (skipping cross-coordinate coupling at <span class="math inline">\(d \ge 64\)</span> if baseline log-ratio dispersion exceeds <span class="math inline">\(1.85\)</span>). Either nonlinear map replaces the affine Gaussian <span class="math inline">\((m, B_0)\)</span> only if held-out reverse KL improves on independent draws; if importance weights still collapse (<span class="math inline">\(\widehat{\mathrm{ESS}}_{\mathrm{PSIS}}/M &lt; 0.02\)</span>), <code>fit_vi</code> drops off-diagonal low-rank terms and falls back to a diagonal Gaussian around <span class="math inline">\(m\)</span>.</p>
-<p>On centered multi-block hierarchies where several scale parents or unequal group likelihood precisions act on the same latent block (<code>eight_schools_centered</code>, <code>d_10909</code>, <code>d_12032</code>), a single mirrored pass around an already neck-biased mode can leave <span class="math inline">\(\hat{k} &gt; 0.35\)</span>. Whenever the primary C++ fit finishes under 12 seconds with <span class="math inline">\(\hat{k} &gt; 0.50\)</span> (or without an active C++ blow-up at <span class="math inline">\(\hat{k} &gt; 0.35\)</span> or <span class="math inline">\(\widehat{\mathrm{ESS}}/M &lt; 0.35\)</span>), <code>blowup.py</code> probes candidate unconstrained child blocks <span class="math inline">\(B\)</span> (<span class="math inline">\(|B| \ge 3\)</span>, excluding coupled constrained manifolds such as <code>sum_to_zero_vector</code>, <code>simplex</code>, or <code>cholesky_factor_corr</code> whose unconstrained and constrained element counts differ) by 3-point diagonal curvature differencing. Under an additive partial-precision hierarchy, child <span class="math inline">\(j \in B\)</span> has conditional diagonal precision</p>
+<p>On centered multi-block hierarchies where several scale parents or unequal group likelihood precisions act on the same latent block (<code>eight_schools_centered</code>, <code>d_10909</code>, <code>d_12032</code>), a single mirrored pass around an already neck-biased mode can leave <span class="math inline">\(\hat{k} &gt; 0.35\)</span>. For <span class="math inline">\(d \le 600\)</span>, whenever the primary C++ fit finishes with <span class="math inline">\(\hat{k} &gt; 0.50\)</span> (or without an active C++ blow-up at <span class="math inline">\(\hat{k} &gt; 0.35\)</span> or <span class="math inline">\(\widehat{\mathrm{ESS}}/M &lt; 0.35\)</span>, probing before base AIS whenever initial <span class="math inline">\(\hat{k} &gt; 0.85\)</span> so 4,096+ AIS evaluations are skipped once a pull-back clears <span class="math inline">\(\hat{k}_{\mathrm{pb}} \le 0.60\)</span> and <span class="math inline">\(\widehat{\mathrm{ESS}}/M \ge 0.05\)</span>), <code>blowup.py</code> probes candidate unconstrained child blocks <span class="math inline">\(B\)</span> (<span class="math inline">\(|B| \ge 3\)</span>, excluding coupled constrained manifolds such as <code>sum_to_zero_vector</code>, <code>simplex</code>, <code>corr_matrix</code>, or <code>cholesky_factor_corr</code>) by 3-point diagonal curvature differencing. Under an additive partial-precision hierarchy, child <span class="math inline">\(j \in B\)</span> has conditional diagonal precision</p>
 <p><span class="math display">\[
 H_j(v) = -\frac{\partial^2 \log\pi}{\partial q_j^2}(v) = w_{0, j} + \sum_{p \in \mathcal{P}} c_{p, j}\, e^{\alpha_{p, j} v_p},
 \]</span></p>
@@ -585,31 +585,32 @@ H_j(v) = -\frac{\partial^2 \log\pi}{\partial q_j^2}(v) = w_{0, j} + \sum_{p \in 
 <p><span class="math display">\[
 \mathrm{prec}_j(\xi) = w_{0, j} + \epsilon + \sum_{p \in \mathcal{P}} \hat{c}_{p, j}\, e^{u_{\mathrm{eff}}(\hat{\alpha}_{p, j} \xi_p)}, \qquad q_j(\xi) = \mu_{\mathrm{post}, j}(\xi) + \frac{\xi_j}{\sqrt{\mathrm{prec}_j(\xi)}},
 \]</span></p>
-<p>with <span class="math inline">\(\mu_{\mathrm{post}, j}(\xi) = \bigl(a_{0, j} + \sum_p \hat{c}_{p, j} e^{u_{\mathrm{eff}}(\hat{\alpha}_{p, j} \xi_p)} \mu_{p, j}(\xi_{\mathrm{hm}})\bigr) / \mathrm{prec}_j(\xi)\)</span> and smooth <span class="math inline">\(\tanh\)</span> saturation <span class="math inline">\(u_{\mathrm{eff}}\)</span> beyond <span class="math inline">\(|\alpha \xi_p| = 14\)</span>, adds <span class="math inline">\(-\tfrac{1}{2}\sum_{j \in \mathcal{C}} \log \mathrm{prec}_j(\xi)\)</span> from its Jacobian determinant directly onto <span class="math inline">\(\log\pi(q(\xi))\)</span>, cancelling the <span class="math inline">\(+\tfrac{1}{2}\sum_j \log \mathrm{prec}_j\)</span> centered-prior singularity before L-BFGS and Stein-IV refit in <span class="math inline">\(\xi\)</span>-space. To prevent diagonal pull-backs from degrading non-centered dense-covariance blocks (such as phylogenetic Cholesky priors <code>Lcov * z_1</code>), WeftMC accepts the pulled-back fit only when <span class="math inline">\(\hat{k}_{\mathrm{pb}} \le 0.75\)</span>, held-out evidence improves (or <span class="math inline">\(\hat{k}_{\mathrm{pb}} &lt; \hat{k}_{\mathrm{base}} - 0.08\)</span>), and neither <span class="math inline">\(\hat{k}\)</span> nor ESS degrades whenever the primary chart already has <span class="math inline">\(\hat{k}_{\mathrm{base}} \le 0.60\)</span>.</p>
+<p>with <span class="math inline">\(\mu_{\mathrm{post}, j}(\xi) = \bigl(a_{0, j} + \sum_p \hat{c}_{p, j} e^{u_{\mathrm{eff}}(\hat{\alpha}_{p, j} \xi_p)} \mu_{p, j}(\xi_{\mathrm{hm}})\bigr) / \mathrm{prec}_j(\xi)\)</span> and smooth <span class="math inline">\(\tanh\)</span> saturation <span class="math inline">\(u_{\mathrm{eff}}\)</span> beyond <span class="math inline">\(|\alpha \xi_p| = 14\)</span>, adds <span class="math inline">\(-\tfrac{1}{2}\sum_{j \in \mathcal{C}} \log \mathrm{prec}_j(\xi)\)</span> from its Jacobian determinant directly onto <span class="math inline">\(\log\pi(q(\xi))\)</span>, cancelling the <span class="math inline">\(+\tfrac{1}{2}\sum_j \log \mathrm{prec}_j\)</span> centered-prior singularity before L-BFGS and Stein-IV refit in <span class="math inline">\(\xi\)</span>-space. To prevent diagonal pull-backs from degrading non-centered dense-covariance blocks (such as phylogenetic Cholesky priors <code>Lcov * z_1</code>), WeftMC runs base AIS before comparing whenever <span class="math inline">\(\hat{k}_{\mathrm{pb}} &gt; 0.60\)</span> or <span class="math inline">\(\widehat{\mathrm{ESS}}_{\mathrm{pb}}/M &lt; 0.05\)</span>, and accepts the pulled-back fit only when <span class="math inline">\(\hat{k}_{\mathrm{pb}} \le 0.75\)</span> (or, under <code>refine="never"</code> when <span class="math inline">\(\hat{k}_{\mathrm{base}} &gt; 1.0\)</span>, <span class="math inline">\(\hat{k}_{\mathrm{pb}} \le \min(1.05, \hat{k}_{\mathrm{base}} - 0.25)\)</span> with <span class="math inline">\(&gt; 2\text{ nats}\)</span> trimmed-ELBO gain), held-out evidence improves (or <span class="math inline">\(\hat{k}_{\mathrm{pb}} &lt; \hat{k}_{\mathrm{base}} - 0.08\)</span>), and neither <span class="math inline">\(\hat{k}\)</span> nor ESS degrades whenever the primary chart already has <span class="math inline">\(\hat{k}_{\mathrm{base}} \le 0.60\)</span>.</p>
 </section>
-<section id="mini-batch-score-matching-panel-waives-cross-fitted-svrg-stein-and-mini-batch-fit_sr_vi" class="level3">
-<h3 class="anchored" data-anchor-id="mini-batch-score-matching-panel-waives-cross-fitted-svrg-stein-and-mini-batch-fit_sr_vi">2.3 Mini-Batch Score Matching: Panel WAIVES, Cross-Fitted SVRG-Stein, and Mini-Batch <code>fit_sr_vi</code></h3>
+<section id="mini-batch-score-matching-panel-waives-lagged-iw-waives-cross-fitted-svrg-stein-and-mini-batch-fit_sr_vi" class="level3">
+<h3 class="anchored" data-anchor-id="mini-batch-score-matching-panel-waives-lagged-iw-waives-cross-fitted-svrg-stein-and-mini-batch-fit_sr_vi">2.3 Mini-Batch Score Matching: Panel WAIVES, Lagged IW-WAIVES, Cross-Fitted SVRG-Stein, and Mini-Batch <code>fit_sr_vi</code></h3>
 <p>On large datasets where full likelihood sweeps are expensive, substituting a mini-batch score <span class="math inline">\(\hat{g}_{\mathcal{B}}(x) = \nabla_x \log p(x) + \frac{N}{|\mathcal{B}|}\sum_{i \in \mathcal{B}} \nabla_x \log p(y_i \mid x)\)</span> breaks naive score matching for two reasons. First, constant-step SGD iterates <span class="citation" data-cites="mandt2017sgd">(<a href="#ref-mandt2017sgd" role="doc-biblioref">Mandt et al. 2017</a>)</span> have stationary covariance satisfying <span class="math inline">\(P \Sigma_{\mathrm{SGD}} + \Sigma_{\mathrm{SGD}} P \propto \Sigma_{\mathrm{SG}}\)</span>, which equals <span class="math inline">\(P^{-1}\)</span> only when gradient noise aligns with Fisher curvature (<span class="math inline">\(\Sigma_{\mathrm{SG}} \propto P\)</span>); under misspecification, heavy-tailed leverage, or hierarchical priors where prior precision dominates likelihood noise, <span class="math inline">\(\Sigma_{\mathrm{SG}} \ne P\)</span> inflates noisy coordinates and pinches latent blocks. Second, regressing noisy scores <span class="math inline">\(\hat{g}_t\)</span> directly on stochastic iterate positions <span class="math inline">\(x_t\)</span> introduces errors-in-variables bias because <span class="math inline">\(x_t\)</span> accumulates past mini-batch noise, while outer products <span class="math inline">\(\hat{g}_t \hat{g}_t^\top\)</span> add <span class="math inline">\(\Sigma_{\mathrm{SG}}\)</span> onto <span class="math inline">\(P^2\)</span>.</p>
 <p>When no full-data pass is affordable, <code>Panel WAIVES</code> (<code>method="waives"</code>) adapts the continuous-time SDE estimator of Ruzayqat, Bortz, and Dukić <span class="citation" data-cites="ruzayqat2026waives">(<a href="#ref-ruzayqat2026waives" role="doc-biblioref">Ruzayqat et al. 2026</a>)</span> (built on Weak SINDy <span class="citation" data-cites="messenger2021wsindy">(<a href="#ref-messenger2021wsindy" role="doc-biblioref">Messenger and Bortz 2021</a>)</span>) from a single long trajectory into a short-horizon panel IV across <span class="math inline">\(C \in \{8, 16\}\)</span> dispersed chains around a <code>StableAdamW</code> warm-up mode <span class="citation" data-cites="wortsman2023stableadamw">(<a href="#ref-wortsman2023stableadamw" role="doc-biblioref">Wortsman et al. 2023</a>)</span>. Along each chain <span class="math inline">\((x_{c, t}, \hat{g}_{c, t})\)</span>, states and scores are convolved with compactly supported bump weights <span class="math inline">\(\phi(\tau) \propto \exp(-1 / (1 - \tau^2))\)</span> on <span class="math inline">\(\tau \in (-1, 1)\)</span> over disjoint windows of length <span class="math inline">\(L = 8\)</span> separated by a gap of <span class="math inline">\(g = 2\)</span> steps. Filtered displacements <span class="math inline">\(z_{c, w}^{\mathrm{past}}\)</span> from the earlier window depend only on mini-batches up to <span class="math inline">\(t_w - g\)</span>, while filtered scores <span class="math inline">\(\tilde{g}_{c, w}^{\mathrm{curr}}\)</span> in the later window draw fresh mini-batches from <span class="math inline">\(t_w\)</span> onward, so their mini-batch errors are independent:</p>
 <p><span class="math display">\[
 \mathbb{E}\!\left[Z_{\mathrm{inst}}^\top G_{\mathrm{curr}}\right] = \mathbb{E}\!\left[Z_{\mathrm{inst}}^\top \bar{G}_{\mathrm{true}}\right] \approx -\mathbb{E}\!\left[Z_{\mathrm{inst}}^\top \Delta X_{\mathrm{curr}}\right] P_w.
 \]</span></p>
 <p>That orthogonality cancels <span class="math inline">\(\Sigma_{\mathrm{SG}}\)</span> in expectation with zero full-dataset sweeps. Monitoring the minimum singular value of the subspace cross-moment matrix guards against weak-instrument variance blow-up <span class="citation" data-cites="cragg1993 staiger1997">(<a href="#ref-cragg1993" role="doc-biblioref">Cragg and Donald 1993</a>; <a href="#ref-staiger1997" role="doc-biblioref">Staiger and Stock 1997</a>)</span> through Tikhonov damping when conditioning drops. On the <span class="math inline">\(N = 40{,}000\)</span>, <span class="math inline">\(d = 60\)</span> benchmark in <a href="../../posts/post-14-weftmc/weftmc-rewrite.html">Post 14</a>, <code>Panel WAIVES</code> reaches <span class="math inline">\(\mathrm{KL}(q \,\|\, \pi) = 0.25\)</span> against <span class="math inline">\(24.78\)</span> for uninstrumented <code>Panel OLS</code> on well-specified logistic regression (97x lower) and <span class="math inline">\(0.27\)</span> against <span class="math inline">\(27.27\)</span> under heteroskedastic Student-<span class="math inline">\(t\)</span> leverage (102x lower).</p>
+<p>Unweighted <code>Panel WAIVES</code> still averages local curvature along its dispersed SGD panel rather than integrating against <span class="math inline">\(\pi\)</span>, so heavy or asymmetric posterior tails bias both its mean and marginal variance. <strong>Lagged Importance-Weighted WAIVES</strong> (<code>IW-WAIVES</code>, <code>method="iw_waives"</code>) runs short 4-step micro-bursts from dispersed antithetic Student-<span class="math inline">\(t_\nu\)</span> starts (<span class="math inline">\(U^{\mathrm{past}}\)</span> at <span class="math inline">\(t \in \{0, 1\}\)</span>, <span class="math inline">\(U^{\mathrm{curr}}\)</span> at <span class="math inline">\(t \in \{2, 3\}\)</span>), coupling each antithetic pair <span class="math inline">\((p, p + C/2)\)</span> on the <em>same</em> mini-batch <span class="math inline">\(\mathcal{B}_t\)</span> within a window while drawing independent mini-batch permutations across past and current windows and across a separate lagged log-density subsample <span class="math inline">\(\mathcal{S}_{\mathrm{lag}}\)</span>. PSIS-smoothed and ESS-tempered lagged weights <span class="math inline">\(w_k \propto \hat{\pi}_{\mathcal{S}_{\mathrm{lag}}}(Q_k^{\mathrm{past}}) / q_{\mathrm{panel}}(U_k^{\mathrm{past}})\)</span> are strictly independent of the current-window mini-batch noise, while pair-differencing <span class="math inline">\((G_{p}^{\mathrm{curr}} - G_{p + C/2}^{\mathrm{curr}})/2\)</span> cancels <span class="math inline">\(O(\sqrt{N/|\mathcal{B}|})\)</span> zero-order anchor gradient noise sample-by-sample under asymmetric pair weights <span class="math inline">\(w_{\mathrm{pair}, p} = w_p + w_{p + C/2}\)</span>, solving the exact target Stein moment <span class="math inline">\(-\mathbb{E}_\pi[(X - \mu)\nabla\log\pi(X)^\top] = I_d\)</span> across the tail and adding an antithetic-even score-residual skewness shift <span class="math inline">\(\tfrac{1}{2}(r_{\mathrm{ng}, p} + r_{\mathrm{ng}, p + C/2})\)</span> whose odd linear subsample-Hessian error cancels identically.</p>
 <p>When mini-batch indices can be replayed and two or three full-data anchor passes are affordable, <code>SVRG-Stein</code> (<code>method="svrg"</code>) computes a full-data Johnson–Zhang anchor gradient <span class="math inline">\(\bar{g}(m) = \nabla_x \log\pi(m)\)</span> <span class="citation" data-cites="johnson2013svrg">(<a href="#ref-johnson2013svrg" role="doc-biblioref">Johnson and Zhang 2013</a>)</span> to center <span class="math inline">\(m\)</span> without bias, then evaluates mirrored probe pairs <span class="math inline">\(m \pm \delta_k\)</span> on the same mini-batch <span class="math inline">\(\mathcal{B}_k\)</span>:</p>
 <p><span class="math display">\[
 \Delta \hat{g}_k = \frac{\hat{g}_{\mathcal{B}_k}(m + \delta_k) - \hat{g}_{\mathcal{B}_k}(m - \delta_k)}{2}.
 \]</span></p>
 <p>Sharing <span class="math inline">\(\mathcal{B}_k\)</span> across <span class="math inline">\(+\delta_k\)</span> and <span class="math inline">\(-\delta_k\)</span> cancels both <span class="math inline">\(\bar{g}(m)\)</span> and the zero-order batch error <span class="math inline">\(\hat{g}_{\mathcal{B}_k}(m) - \bar{g}(m)\)</span>, leaving <span class="math inline">\(O(\|\delta_k\|)\)</span> curvature variation rather than <span class="math inline">\(O(1)\)</span> gradient noise. Splitting probe pairs into two equal folds (Fold A for subspace basis <span class="math inline">\(Q\)</span>, Fold B for out-of-sample precision multipliers <span class="math inline">\(\beta\)</span>) prevents subspace overfitting on finite batches.</p>
-<p>Calling <code>fit_sr_vi(mb_target)</code> (<code>transport="sr"</code>, <code>optimizer="slbfgs_adamw"</code>, <code>psis_mode="control_variate"</code>) combines either <code>Panel WAIVES</code> or <code>SVRG-Stein</code> with singularity resolution in three subsampled steps:</p>
+<p>Calling <code>fit_sr_vi(mb_target)</code> (<code>transport="sr"</code>, <code>optimizer="slbfgs_adamw"</code>, <code>psis_mode="control_variate"</code>, routing <code>method="waives"</code> to <code>IW-WAIVES</code>) layers four subsampled singularity-resolution and conditioning steps onto <code>IW-WAIVES</code> or <code>SVRG-Stein</code>, while catching out-of-domain boundary exceptions inside <code>MiniBatchTarget</code> as <span class="math inline">\((-\infty, \mathrm{NaN})\)</span> so line searches step back cleanly:</p>
 <ol type="1">
-<li><strong>Single-batch blow-up discovery before optimization.</strong> On any fixed mini-batch <span class="math inline">\(\mathcal{B}\)</span>, the subsampled child curvature is <span class="math inline">\(\hat{H}_{\mathcal{B}, j}(v) = \hat{w}_{\mathcal{B}, j} + \sum_p c_{p, j} e^{\alpha_{p, j} v_p}\)</span> because hierarchical prior terms do not scale with <span class="math inline">\(\mathcal{B}\)</span>. Differencing <span class="math inline">\(\hat{H}_{\mathcal{B}, j}(v_p + 1) - \hat{H}_{\mathcal{B}, j}(v_p)\)</span> on that single shared batch <span class="math inline">\(\mathcal{B}\)</span> cancels the noisy batch likelihood curvature <span class="math inline">\(\hat{w}_{\mathcal{B}, j}\)</span> identically, while a stratified pool of chunks estimates <span class="math inline">\((w_{0, j}, a_{0, j})\)</span> once (<span class="math inline">\(N \ge 16 |B|_{\max}\)</span> and <span class="math inline">\(|\mathcal{B}| \ge |B|_{\max}\)</span>). Discovering the pull-back before running mode optimization keeps the pilot out of the centered <span class="math inline">\(-J v \to +\infty\)</span> throat.</li>
-<li><strong>Pulled-back monotone shared-batch sL-BFGS pilot.</strong> Before <code>StableAdamW</code> and <code>WAIVES</code>/<code>SVRG-Stein</code> run in <span class="math inline">\(\xi\)</span>-space, up to 64 monotone line-searched shared-batch L-BFGS steps (<code>max |s_k| &lt;= 2</code> per coordinate, freezing Rao–Blackwellized children at <span class="math inline">\(\xi_{\mathrm{child}} = 0 \implies q_{\mathrm{child}} = \mu_{\mathrm{post}}(\xi)\)</span> and stopping early once <span class="math inline">\(\|\Delta \xi_k\|_\infty &lt; 0.02\)</span>) move poorly scaled intercepts and regression coefficients onto the typical set without full-dataset passes.</li>
-<li><strong>Anchor-plus-score control-variate PSIS-SIR.</strong> Instead of spending <span class="math inline">\(M = 1{,}024\)</span>–<span class="math inline">\(2{,}048\)</span> full-dataset passes to audit importance weights, WeftMC evaluates one full-data anchor <span class="math inline">\((\log\pi(m_\xi), \nabla\log\pi(m_\xi))\)</span> at the fitted mode <span class="math inline">\(m_\xi\)</span> and scores all <span class="math inline">\(M\)</span> proposals across <span class="math inline">\(k_{\mathrm{cv}} \in [3, 6]\)</span> shared mini-batches <span class="math inline">\(\mathcal{S}\)</span> using the first-order control variate</li>
+<li><strong>Single-batch blow-up discovery before optimization.</strong> On any fixed mini-batch <span class="math inline">\(\mathcal{B}\)</span>, the subsampled child curvature is <span class="math inline">\(\hat{H}_{\mathcal{B}, j}(v) = \hat{w}_{\mathcal{B}, j} + \sum_p c_{p, j} e^{\alpha_{p, j} v_p}\)</span> because hierarchical prior terms do not scale with <span class="math inline">\(\mathcal{B}\)</span>. Differencing <span class="math inline">\(\hat{H}_{\mathcal{B}, j}(v_p + 1) - \hat{H}_{\mathcal{B}, j}(v_p)\)</span> on that single shared batch <span class="math inline">\(\mathcal{B}\)</span> cancels the noisy batch likelihood curvature <span class="math inline">\(\hat{w}_{\mathcal{B}, j}\)</span> identically, while a stratified pool of chunks estimates <span class="math inline">\((w_{0, j}, a_{0, j})\)</span> once (<span class="math inline">\(|B|_{\max} \ge 12\)</span>, <span class="math inline">\(N \ge 16 |B|_{\max}\)</span>, and <span class="math inline">\(|\mathcal{B}| \ge |B|_{\max}\)</span>). Discovering the pull-back before running mode optimization keeps the pilot out of the centered <span class="math inline">\(-J v \to +\infty\)</span> throat.</li>
+<li><strong>Pulled-back monotone sL-BFGS pilot and <span class="math inline">\(d \le 24\)</span> shared-subsample Hessian preconditioning.</strong> Up to 64 monotone line-searched shared-batch L-BFGS steps with per-coordinate adaptive trust radii (<code>freeze_indices</code> locking Rao–Blackwellized children at <span class="math inline">\(\xi_{\mathrm{child}} = 0 \implies q_{\mathrm{child}} = \mu_{\mathrm{post}}(\xi)\)</span>) move unscaled intercepts and regression coefficients onto the typical set without full-dataset sweeps. For indexed targets with <span class="math inline">\(d \le 24\)</span>, WeftMC then evaluates a noise-cancelled central-difference Hessian on a shared multi-batch subsample, factors it via dimensionless diagonal-correlation whitening (<code>_spd_precision_to_basis</code>, handling <span class="math inline">\(10^{-5}\)</span> to <span class="math inline">\(10^5\)</span> predictor scales and collinear ridges down to <span class="math inline">\(10^{-7}\)</span>), polishes the exact-anchor mode by damped Newton steps, and preconditions <code>IW-WAIVES</code> directly inside that unit-conditioned basis.</li>
+<li><strong>Sobol QMC control-variate PSIS audit and chart emission.</strong> Instead of spending thousands of full-dataset passes to audit importance weights, WeftMC evaluates one full-data anchor <span class="math inline">\((\log\pi(m_\xi), \nabla\log\pi(m_\xi))\)</span> at the fitted mode <span class="math inline">\(m_\xi\)</span> and scores a scrambled Sobol QMC pool (<span class="math inline">\(M_{\mathrm{pool}} = 512\)</span> on scalar callbacks, <span class="math inline">\(1{,}536\)</span> on vectorized callbacks) across <span class="math inline">\(k_{\mathrm{cv}} \in [2, 6]\)</span> shared mini-batches <span class="math inline">\(\mathcal{S}\)</span> using the first-order control variate</li>
 </ol>
 <p><span class="math display">\[
 \widehat{\log\pi}(\xi) = \log\pi(m_\xi) + \Bigl(\widehat{\log\pi}_{\mathcal{S}}(\xi) - \widehat{\log\pi}_{\mathcal{S}}(m_\xi)\Bigr) + \Bigl(\nabla\log\pi(m_\xi) - \nabla\widehat{\log\pi}_{\mathcal{S}}(m_\xi)\Bigr)^\top (\xi - m_\xi),
 \]</span></p>
-<p>whose zero- and first-order subsample errors vanish around <span class="math inline">\(m_\xi\)</span>. When <span class="math inline">\(\hat{k}_{\mathrm{cv}} \le 0.70\)</span>, systematic importance resampling corrects skew and marginal variance; when <span class="math inline">\(\hat{k}_{\mathrm{cv}} &gt; 0.70\)</span>, WeftMC skips resampling and emits finite-MGF Gaussian chart draws <span class="math inline">\(\mathcal{N}(0, I_d)\)</span> mapped through <code>forward_map</code> rather than heavy <span class="math inline">\(t_5\)</span> proposal tails whose exponential pushes <code>&lt;lower=0&gt;</code> scale parameters to infinity.</p>
+<p>whose zero- and first-order subsample errors vanish around <span class="math inline">\(m_\xi\)</span>. When <span class="math inline">\(M_{\mathrm{pool}}\)</span> covers the output budget (or vectorized/pulled-back ESS is high) at <span class="math inline">\(0.25 &lt; \hat{k}_{\mathrm{cv}} \le 0.70\)</span>, ESS-tempered systematic importance resampling refines the draws; otherwise WeftMC emits full-resolution 4,000-draw Sobol QMC Gaussian chart draws mapped through <code>forward_map</code>, preserving the <code>IW-WAIVES</code> tail covariance and skewness shift without injecting 2-chunk subsampling noise or heavy <span class="math inline">\(t\)</span>-proposal exponential overflow.</p>
 </section>
 <section id="psis-gated-c17-stein-chart-nuts-refinement" class="level3">
 <h3 class="anchored" data-anchor-id="psis-gated-c17-stein-chart-nuts-refinement">2.4 PSIS-Gated C++17 Stein-Chart NUTS Refinement</h3>
@@ -915,7 +916,7 @@ Table&nbsp;2: PSIS-gated C++17 Stein-chart and diagonal-frame NUTS refinement ac
 T_{\varepsilon_j, \delta_j}(z_j) = \sinh\!\left(\delta_j^{-1}\bigl(\operatorname{asinh}(z_j) + \varepsilon_j\bigr)\right),
 \]</span></p>
 <p>fit the remaining skew and tail weight. Distinct basins within 8.5 nats of the top ELBO are kept as an atlas and evaluated with deterministic mixture importance sampling (DMIS) <span class="citation" data-cites="owen2000is">(<a href="#ref-owen2000is" role="doc-biblioref">Owen and Zhou 2000</a>)</span> over scrambled Sobol QMC draws (or antithetic stratified draws once <span class="math inline">\(d &gt; 256\)</span>).</p>
-<p>If the chart or atlas hits PSIS <span class="math inline">\(\hat{k} \le 0.35\)</span> with <span class="math inline">\(\widehat{\mathrm{ESS}}/M \ge 0.40\)</span>, <code>SR-WeftVI</code> returns on the spot without spending another evaluation. When it does not pass, <code>SR-WeftVI</code> runs two rounds of adaptive importance sampling (three on fast models with <span class="math inline">\(d \le 48\)</span>) using forward log-density evaluations only (<code>score=False</code>, zero gradient calls). Multi-chart atlases shift draw quotas toward whichever modes carry the empirical posterior mass. Single-chart fits build a low-rank-plus-diagonal split-tail Sinh-Arcsinh proposal in latent space with separate left and right tail exponents, pool across rounds with DMIS balance weights, run PSIS smoothing, and pull the final sample via systematic importance resampling. To keep collapsed importance weights from passing as a usable posterior sample, <code>VariationalResult.reliability()</code> checks the final PSIS <span class="math inline">\(\hat{k}\)</span> against the <span class="math inline">\(0.7\)</span> threshold of <span class="citation" data-cites="vehtari2024">Vehtari et al. (<a href="#ref-vehtari2024" role="doc-biblioref">2024</a>)</span>: <code>fit_sr_vi</code> raises <code>WeftDiagnosticWarning</code> whenever <span class="math inline">\(\hat{k} &gt; 0.7\)</span>, and <code>format_posterior_table()</code> heads every unrefined summary with <span class="math inline">\(\hat{k}\)</span>, proposal-pool ESS, and distinct-draw count (printing an explicit warning banner above the table when <span class="math inline">\(\hat{k} &gt; 0.7\)</span>, such as <code>k_hat=1.25, ESS=11.1 of 6048 proposals (0.2%), 346 distinct among 4000 draws</code> on the unguided Collatz funnel).</p>
+<p>If the chart or atlas hits PSIS <span class="math inline">\(\hat{k} \le 0.35\)</span> with <span class="math inline">\(\widehat{\mathrm{ESS}}/M \ge 0.40\)</span> (or <span class="math inline">\(d \ge 128\)</span> shows severe 1-particle collapse <span class="math inline">\(\hat{k} &gt; 1.35\)</span>, <span class="math inline">\(\widehat{\mathrm{ESS}} &lt; 24\)</span>), <code>SR-WeftVI</code> skips adaptive importance sampling immediately. Otherwise <code>SR-WeftVI</code> runs two rounds of adaptive importance sampling (three on non-sensitivity models with <span class="math inline">\(d \le 64\)</span>, with C++ Sinh-Arcsinh warps active up to <span class="math inline">\(d \le 80\)</span>) using forward log-density evaluations only (<code>score=False</code>, zero gradient calls). Multi-chart atlases shift draw quotas toward whichever modes carry the empirical posterior mass. Single-chart fits build a full-rotation or low-rank-plus-diagonal split-tail Sinh-Arcsinh proposal in latent space with separate left and right tail exponents, pool across rounds with DMIS balance weights (dropping unadapted Round-0 draws when adapted proposals achieve higher per-draw ESS efficiency), run PSIS smoothing, and draw the final sample via <code>_draw_sir_for_vi</code> (ESS-tempering resampling weights when <span class="math inline">\(\widehat{\mathrm{ESS}} &lt; 180\)</span>, or emitting QMC Gaussian chart draws under <span class="math inline">\(d \ge 32\)</span> weight collapse, while keeping <code>result.psis</code> completely untempered). To keep collapsed importance weights from passing as a usable posterior sample, <code>VariationalResult.reliability()</code> checks the untempered PSIS <span class="math inline">\(\hat{k}\)</span> against the <span class="math inline">\(0.7\)</span> threshold of <span class="citation" data-cites="vehtari2024">Vehtari et al. (<a href="#ref-vehtari2024" role="doc-biblioref">2024</a>)</span>: <code>fit_sr_vi</code> raises <code>WeftDiagnosticWarning</code> whenever <span class="math inline">\(\hat{k} &gt; 0.7\)</span>, and <code>format_posterior_table()</code> heads every unrefined summary with <span class="math inline">\(\hat{k}\)</span>, proposal-pool ESS, and distinct-draw count (printing an explicit warning banner above the table when <span class="math inline">\(\hat{k} &gt; 0.7\)</span>, such as <code>k_hat=1.25, ESS=11.1 of 6048 proposals (0.2%), 346 distinct among 4000 draws</code> on the unguided Collatz funnel).</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -1109,11 +1110,11 @@ Table&nbsp;3: Four-stage singularity-resolution ablation (<code>sr-weftvi-ablati
 <tr class="odd">
 <td style="text-align: left;">SR-WeftVI</td>
 <td style="text-align: left;">Pure VI (0 s MCMC)</td>
-<td style="text-align: right;">102/117 (87.2%)</td>
-<td style="text-align: right;">88/96</td>
-<td style="text-align: right;">13/20</td>
-<td style="text-align: right;">71.0 s</td>
-<td style="text-align: right;">46.5 s / 22.1 s</td>
+<td style="text-align: right;">106/117 (90.6%)</td>
+<td style="text-align: right;">90/96</td>
+<td style="text-align: right;">15/20</td>
+<td style="text-align: right;">40.6 s</td>
+<td style="text-align: right;">21.7 s / 16.7 s</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Stan NUTS</td>
@@ -1158,14 +1159,14 @@ Table&nbsp;3: Four-stage singularity-resolution ablation (<code>sr-weftvi-ablati
 </figure>
 </div>
 </div>
-<p>In <a href="#fig-sr-weftvi-corpus" class="quarto-xref">Figure&nbsp;3</a> and <a href="#tbl-sr-weftvi-ablation" class="quarto-xref">Table&nbsp;3</a>, strict accuracy (<code>RMSE |z| &lt;= 0.10</code> and <code>SD MAE &lt;= 5%</code>) on PosteriorDB (<span class="math inline">\(n = 58\)</span>) climbs across the four zero-MCMC stages from <code>21/58</code> (<code>36.2%</code>) for the single-chart baseline proposal to <code>34/58</code> (<code>58.6%</code>) after PSIS-SIR resampling, <code>49/58</code> (<code>84.5%</code>) after cone-safe localization, blow-up/Woodbury/SAS warps (including 3-point multi-parent Rao–Blackwell blow-up), and the QMC atlas, and <code>55/58</code> (<code>94.8%</code>) after triggered forward-density latent AIS in <code>10.40 s</code> total (<code>0.071 s</code> median, <code>Med |z| = 0.0115</code>, <code>Med SE = 0.71%</code>). That includes all <code>51/51</code> zero-divergence models in <code>5.9 s</code> and <code>4/7</code> divergent models, among them centered <code>eight_schools</code> (<code>RMSE |z| = 0.0095</code>, <code>SD MAE = 0.76%</code>, <code>0.22 s</code>, PSIS <span class="math inline">\(\hat{k} = 0.115\)</span> and <span class="math inline">\(\mathrm{ESS}/M = 90.6\%\)</span> under <code>multiparent_blowup</code>) without rewriting the Stan code, running 22.1x faster than <code>Stan NUTS</code> (<code>229.6 s</code>), 9.5x faster than <code>Nutpie</code> (<code>98.4 s</code>), and 2.8x faster than <code>WeftMC 80x50</code> (<code>29.2 s</code>). On the 59 converged-reference Stan Discourse models (including <code>d_27271</code>, where <code>Nutpie</code> errored so it sits outside the 96 + 20 clean/divergent split and where <code>SR-WeftVI</code>, <code>Stan NUTS</code>, 4-chain <code>WeftMC</code>, and <code>WeftMC 80x50</code> all pass <code>AccOK</code>), <code>SR-WeftVI</code> completes <code>59/59</code> and lifts accuracy from <code>6/59</code> (<code>Stan ADVI</code>) and <code>20/59</code> (baseline <code>WeftVI</code>) to <code>36/59</code> (<code>61.0%</code>) on the pure chart and <code>47/59</code> (<code>79.7%</code>) final in <code>60.6 s</code> (<code>0.082 s</code> median, <code>Med |z| = 0.0142</code>, <code>Med SE = 1.25%</code>), rescuing the 204-dimensional latent-field hierarchy <code>d_10909</code> (<code>RMSE |z| = 0.028</code>, <code>SD MAE = 1.88%</code>), passing <code>9/13</code> divergent models in <code>17.6 s</code> (tying 4-chain <code>Nutpie</code>’s <code>9/13</code> in <code>26.4 s</code> while <code>Stan ADVI</code> and baseline <code>WeftVI</code> score <code>0/13</code>), and finishing <code>110/111</code> across all runnable Discourse models (<code>0</code> errors, <code>1</code> timeout at <span class="math inline">\(d = 1{,}012\)</span>, <code>50/111</code> <code>AccOK</code>).</p>
-<p>Where does pure VI still break? Fifteen out of 117 reference benchmarks (3 of 58 in PosteriorDB, 12 of 59 on Stan Discourse). Four are non-Gaussian GP, spatial, or <code>map_rect</code> latent fields (<code>gp_pois_regr</code>, <code>mcycle_gp</code>, <code>d_27908</code>, <code>d_21004</code>, spanning <span class="math inline">\(d = 13\)</span> to <span class="math inline">\(753\)</span>). Four are high-dimensional random-effects funnels or simplexes (<code>d_12032</code> at <span class="math inline">\(d = 115\)</span>, where <code>multiparent_blowup</code> brings <code>RMSE |z|</code> from <code>0.679</code> down to <code>0.103</code> and <code>SD MAE</code> from <code>53.1%</code> to <code>5.00%</code>, missing the <code>0.10</code> threshold by <code>0.003</code>, alongside <code>d_15918</code>, <code>d_25017</code>, and <code>d_24607</code> up to <span class="math inline">\(d = 1{,}000\)</span>), and four are small multimodal mixtures or change-point models (<code>d_5334</code>, <code>d_8999</code>, <code>d_17799</code>, <code>d_17800</code>). The last three are two Cauchy-prior models with heavy weight tails (<code>d_31066</code> at <span class="math inline">\(\hat{k} = 1.15\)</span>, plus the multivariate ODE <code>d_9066</code>) and one saturating elimination ODE (<code>one_comp_mm_elim_abs</code>). Running automatic Stan source reparameterization before refitting (<code>SR-WeftVI reparam</code>) lands at <code>55/58</code> and <code>45/59</code> with the same <code>102/117</code> union, because the remaining curvature lives in non-Gaussian latent fields, nonlinear ODE likelihood ridges, or multimodal surfaces rather than prior parameterizations; for those fifteen, you still need MCMC (<code>fit_vi(..., refine="auto")</code>, <code>sample_ensemble</code>, or <code>sample_stan</code> in <a href="../../posts/post-14-weftmc/weftmc-rewrite.html">Post 14</a>).</p>
+<p>In <a href="#fig-sr-weftvi-corpus" class="quarto-xref">Figure&nbsp;3</a> and <a href="#tbl-sr-weftvi-ablation" class="quarto-xref">Table&nbsp;3</a>, strict accuracy (<code>RMSE |z| &lt;= 0.10</code> and <code>SD MAE &lt;= 5%</code>) on PosteriorDB (<span class="math inline">\(n = 58\)</span>) climbs across the four zero-MCMC stages from <code>21/58</code> (<code>36.2%</code>) for the single-chart baseline proposal to <code>34/58</code> (<code>58.6%</code>) after PSIS-SIR resampling, <code>49/58</code> (<code>84.5%</code>) after cone-safe localization, blow-up/Woodbury/SAS warps (including 3-point multi-parent Rao–Blackwell blow-up), and the QMC atlas, and <code>55/58</code> (<code>94.8%</code>) after triggered forward-density latent AIS in <code>8.81 s</code> total (<code>0.045 s</code> median, <code>Med |z| = 0.0120</code>, <code>Med SE = 0.74%</code>). That includes all <code>51/51</code> zero-divergence models in <code>4.2 s</code> and <code>4/7</code> divergent models, among them centered <code>eight_schools</code> (<code>RMSE |z| = 0.0101</code>, <code>SD MAE = 0.96%</code>, <code>0.18 s</code>, PSIS <span class="math inline">\(\hat{k} = 0.357\)</span> under <code>multiparent_blowup</code>) without rewriting the Stan code, running 26.1x faster than <code>Stan NUTS</code> (<code>229.6 s</code>), 11.2x faster than <code>Nutpie</code> (<code>98.4 s</code>), and 3.3x faster than <code>WeftMC 80x50</code> (<code>29.2 s</code>). On the 59 converged-reference Stan Discourse models (including <code>d_27271</code>, where <code>Nutpie</code> errored so it sits outside the 96 + 20 clean/divergent split and where <code>SR-WeftVI</code>, <code>Stan NUTS</code>, 4-chain <code>WeftMC</code>, and <code>WeftMC 80x50</code> all pass <code>AccOK</code>), <code>SR-WeftVI</code> completes <code>59/59</code> and lifts accuracy from <code>6/59</code> (<code>Stan ADVI</code>) and <code>20/59</code> (baseline <code>WeftVI</code>) to <code>35/59</code> (<code>59.3%</code>) on the pure chart and <code>51/59</code> (<code>86.4%</code>) final in <code>31.8 s</code> (<code>0.060 s</code> median, <code>Med |z| = 0.0142</code>, <code>Med SE = 1.25%</code>). That run rescues <code>d_10909</code> (<code>RMSE |z| = 0.028</code>, <code>SD MAE = 1.72%</code>), <code>d_12032</code> (<span class="math inline">\(d = 115\)</span>, <code>RMSE |z| = 0.080</code>, <code>SD MAE = 4.74%</code>), <code>d_17799</code> (<code>|z| = 0.052</code>, <code>SD MAE = 4.25%</code>), <code>d_17800</code> (<code>|z| = 0.068</code>, <code>SD MAE = 4.21%</code>), and the heavy-tailed Cauchy-prior model <code>d_31066</code> (<code>|z| = 0.087</code>, <code>SD MAE = 4.16%</code>), passes <code>11/13</code> divergent models in <code>12.1 s</code> (ahead of 4-chain <code>Nutpie</code>’s <code>9/13</code> in <code>26.4 s</code> and tying <code>Stan NUTS</code>, 4-chain <code>WeftMC</code>, and <code>WeftMC 80x50</code> at <code>11/13</code> while <code>Stan ADVI</code> and baseline <code>WeftVI</code> score <code>0/13</code>), and finishes all <code>111/111</code> runnable Discourse models (<code>0</code> errors, <code>0</code> timeouts, <code>54/111</code> <code>AccOK</code>, <code>219.3 s</code> total, including <code>d_631_multivariate_animal_model</code> at <span class="math inline">\(d = 1{,}012\)</span> in <code>31.7 s</code>).</p>
+<p>Where does pure VI still break? Eleven out of 117 reference benchmarks (3 of 58 in PosteriorDB, 8 of 59 on Stan Discourse). Four are non-Gaussian GP, spatial, or <code>map_rect</code> latent fields (<code>gp_pois_regr</code>, <code>mcycle_gp</code>, <code>d_27908</code>, <code>d_21004</code>, spanning <span class="math inline">\(d = 13\)</span> to <span class="math inline">\(753\)</span>). Three are high-dimensional random-effects funnels or simplexes (<code>d_15918</code> at <span class="math inline">\(d = 203\)</span>, where <code>multiparent_blowup</code> reaches <code>RMSE |z| = 0.133</code> and <code>SD MAE = 5.56%</code>, alongside <code>d_25017</code> at <span class="math inline">\(d = 415\)</span> and <code>d_24607</code> at <span class="math inline">\(d = 1{,}000\)</span> with <code>RMSE |z| = 0.035</code> and <code>SD MAE = 15.7%</code>). Two are multimodal mixtures or change-point models (<code>d_5334</code>, <code>d_8999</code>), and the last two are nonlinear ODE models (<code>d_9066</code> at <span class="math inline">\(d = 63\)</span> with <code>RMSE |z| = 0.014</code> and <code>SD MAE = 10.0%</code>, plus the saturating elimination ODE <code>one_comp_mm_elim_abs</code> with <code>RMSE |z| = 0.037</code> and <code>SD MAE = 22.0%</code>). Running automatic Stan source reparameterization before refitting (<code>SR-WeftVI reparam</code>) also completes all <code>169/169</code> corpus models (<code>393.0 s</code>) and lands at <code>55/58</code> and <code>50/59</code> (<code>105/117</code>) with the same <code>106/117</code> union, because the remaining curvature lives in non-Gaussian latent fields, nonlinear ODE likelihood ridges, or multimodal surfaces rather than prior parameterizations; for those eleven, you still need MCMC (<code>fit_vi(..., refine="auto")</code>, <code>sample_ensemble</code>, or <code>sample_stan</code> in <a href="../../posts/post-14-weftmc/weftmc-rewrite.html">Post 14</a>).</p>
 </section>
 <section id="unified-vi-comparison-against-gold-standard-hmc" class="level3">
 <h3 class="anchored" data-anchor-id="unified-vi-comparison-against-gold-standard-hmc">2.6 Unified VI Comparison Against Gold-Standard HMC</h3>
-<p>How do full-batch and mini-batch variational methods stack up head-to-head when scored against the same gold-standard HMC reference moments? To compare mini-batch estimators (<code>Panel WAIVES</code>, <code>SVRG-Stein</code>, and <code>Mini-Batch SR-WeftVI</code>) on identical Stan programs alongside <code>Stan ADVI</code>, single-chart <code>Stein-IV</code>, full-batch <code>SR-WeftVI</code>, and 4-chain <code>Stan NUTS</code>, I evaluated two benchmark panels (<a href="#fig-unified-vi-hmc" class="quarto-xref">Figure&nbsp;4</a>, <a href="#tbl-unified-vi-panel-a" class="quarto-xref">Table&nbsp;4</a>, and <a href="#tbl-unified-vi-panel-b" class="quarto-xref">Table&nbsp;5</a>):</p>
+<p>How do full-batch and mini-batch variational methods stack up head-to-head when scored against the same gold-standard HMC reference moments? To compare mini-batch estimators (<code>Panel WAIVES</code>, <code>IW-WAIVES</code>, <code>SVRG-Stein</code>, and <code>Mini-Batch SR-WeftVI</code>) on identical Stan programs alongside <code>Stan ADVI</code>, single-chart <code>Stein-IV</code>, full-batch <code>SR-WeftVI</code>, and 4-chain <code>Stan NUTS</code>, I evaluated two benchmark panels (<a href="#fig-unified-vi-hmc" class="quarto-xref">Figure&nbsp;4</a>, <a href="#tbl-unified-vi-panel-a" class="quarto-xref">Table&nbsp;4</a>, and <a href="#tbl-unified-vi-panel-b" class="quarto-xref">Table&nbsp;5</a>):</p>
 <ul>
-<li><strong>Panel A (47 exact-shardable corpus models, <code>unified-vi-panel-a.csv</code>).</strong> Every PosteriorDB (10,000-draw gold HMC) and converged-reference Stan Discourse (16,000-draw reference HMC) model with <span class="math inline">\(N \ge 100\)</span> observations whose log posterior partitions across <span class="math inline">\(K\)</span> row shards with relative gradient error below <span class="math inline">\(10^{-10}\)</span> after subtracting <span class="math inline">\((K - 1)\log p(\theta)\)</span> evaluated at <span class="math inline">\(N = 0\)</span>. All mini-batch methods run for 16 epochs (<code>chains = 8</code> for WAIVES) with zero full-dataset optimization sweeps.</li>
+<li><strong>Panel A (47 exact-shardable corpus models, <code>unified-vi-panel-a.csv</code>).</strong> Every PosteriorDB (10,000-draw gold HMC) and converged-reference Stan Discourse (16,000-draw reference HMC) model with <span class="math inline">\(N \ge 100\)</span> observations whose log posterior partitions across <span class="math inline">\(K\)</span> row shards with relative gradient error below <span class="math inline">\(10^{-10}\)</span> after subtracting <span class="math inline">\((K - 1)\log p(\theta)\)</span> evaluated at <span class="math inline">\(N = 0\)</span>. Mini-batch baselines run for 16–18 epochs (<code>chains = 8</code> for <code>Panel WAIVES</code> and <code>IW-WAIVES</code>), while <code>Mini-Batch SR-WeftVI</code> adds subsampled sL-BFGS/Hessian preconditioning and a 512-draw Sobol QMC control-variate PSIS audit anchored at one full-data mode evaluation.</li>
 <li><strong>Panel B (three clustered and scale-funnel logistic GLMMs, <code>unified-vi-panel-b.csv</code>).</strong> Scored against 8,000-draw (<code>4 x 2,000</code>, <code>adapt_delta = 0.95..0.97</code>, <span class="math inline">\(\max\widehat{R} \le 1.0029\)</span>) gold CmdStan 2.40.0 HMC runs: (1) <code>large_logistic_t35_d120</code> (<span class="math inline">\(N = 12{,}000\)</span>, <span class="math inline">\(d = 120\)</span>, 10 collinear predictors with Student-<span class="math inline">\(t_{3.5}\)</span> leverage coupled to 110 group intercepts so <span class="math inline">\(\Sigma_{\mathrm{SG}} \ne P\)</span>), (2) <code>hier_funnel_glmm_d61</code> (<span class="math inline">\(N = 4{,}000\)</span>, <span class="math inline">\(d = 61\)</span>, <span class="math inline">\(J = 50\)</span> unequal-size groups under a centered <code>u ~ normal(0, tau)</code> prior with <span class="math inline">\(\tau_{\mathrm{true}} = 0.08\)</span>), and (3) <code>sparse_funnel_glmm_d51</code> (<span class="math inline">\(N = 800\)</span>, <span class="math inline">\(d = 51\)</span>, <span class="math inline">\(J = 45\)</span> centered groups with <span class="math inline">\(\tau_{\mathrm{true}} = 0.04\)</span> where 35 groups have only two Bernoulli observations).</li>
 </ul>
 <div class="cell">
@@ -1177,105 +1178,109 @@ Table&nbsp;3: Four-stage singularity-resolution ablation (<code>sr-weftvi-ablati
 <span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>pa_ord <span class="ot">&lt;-</span> <span class="fu">c</span>(</span>
 <span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Stan ADVI"</span>,</span>
 <span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Panel WAIVES (8ch)"</span>,</span>
-<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Mini-Batch SR-WeftVI (WAIVES)"</span>,</span>
-<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>  <span class="st">"SVRG-Stein"</span>,</span>
-<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Mini-Batch SR-WeftVI (SVRG)"</span>,</span>
-<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Stein-IV"</span>,</span>
-<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>  <span class="st">"SR-WeftVI"</span>,</span>
-<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Stan NUTS (4x1000)"</span></span>
-<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a>pa_short <span class="ot">&lt;-</span> <span class="fu">c</span>(</span>
-<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Stan ADVI"</span>,</span>
-<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Panel WAIVES (8ch)"</span>,</span>
-<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a>  <span class="st">"MB SR-WeftVI (WAIVES)"</span>,</span>
-<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a>  <span class="st">"SVRG-Stein"</span>,</span>
-<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a>  <span class="st">"MB SR-WeftVI (SVRG)"</span>,</span>
-<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Stein-IV (1 chart)"</span>,</span>
-<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a>  <span class="st">"SR-WeftVI (full)"</span>,</span>
-<span id="cb7-22"><a href="#cb7-22" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Stan NUTS (4x1000)"</span></span>
-<span id="cb7-23"><a href="#cb7-23" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb7-24"><a href="#cb7-24" aria-hidden="true" tabindex="-1"></a>pa_u<span class="sc">$</span>m_lbl <span class="ot">&lt;-</span> <span class="fu">factor</span>(pa_short[<span class="fu">match</span>(pa_u<span class="sc">$</span>method, pa_ord)], <span class="at">levels =</span> <span class="fu">rev</span>(pa_short))</span>
-<span id="cb7-25"><a href="#cb7-25" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-26"><a href="#cb7-26" aria-hidden="true" tabindex="-1"></a>pa_long <span class="ot">&lt;-</span> <span class="fu">rbind</span>(</span>
-<span id="cb7-27"><a href="#cb7-27" aria-hidden="true" tabindex="-1"></a>  <span class="fu">data.frame</span>(<span class="at">m_lbl =</span> pa_u<span class="sc">$</span>m_lbl, <span class="at">metric =</span> <span class="st">"Coarse mean (RMSE |z| &lt;= 0.25)"</span>, <span class="at">cnt =</span> pa_u<span class="sc">$</span>mean_ok_025, <span class="at">n_tot =</span> pa_u<span class="sc">$</span>n_models),</span>
-<span id="cb7-28"><a href="#cb7-28" aria-hidden="true" tabindex="-1"></a>  <span class="fu">data.frame</span>(<span class="at">m_lbl =</span> pa_u<span class="sc">$</span>m_lbl, <span class="at">metric =</span> <span class="st">"Strict AccOK (|z| &lt;= 0.10 &amp; SD &lt;= 5%)"</span>, <span class="at">cnt =</span> pa_u<span class="sc">$</span>pass_acc, <span class="at">n_tot =</span> pa_u<span class="sc">$</span>n_models)</span>
-<span id="cb7-29"><a href="#cb7-29" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb7-30"><a href="#cb7-30" aria-hidden="true" tabindex="-1"></a>pa_long<span class="sc">$</span>metric <span class="ot">&lt;-</span> <span class="fu">factor</span>(</span>
-<span id="cb7-31"><a href="#cb7-31" aria-hidden="true" tabindex="-1"></a>  pa_long<span class="sc">$</span>metric,</span>
-<span id="cb7-32"><a href="#cb7-32" aria-hidden="true" tabindex="-1"></a>  <span class="at">levels =</span> <span class="fu">c</span>(<span class="st">"Coarse mean (RMSE |z| &lt;= 0.25)"</span>, <span class="st">"Strict AccOK (|z| &lt;= 0.10 &amp; SD &lt;= 5%)"</span>)</span>
-<span id="cb7-33"><a href="#cb7-33" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb7-34"><a href="#cb7-34" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-35"><a href="#cb7-35" aria-hidden="true" tabindex="-1"></a>p_ua <span class="ot">&lt;-</span> <span class="fu">ggplot</span>(pa_long, <span class="fu">aes</span>(<span class="at">x =</span> <span class="dv">100</span> <span class="sc">*</span> cnt <span class="sc">/</span> n_tot, <span class="at">y =</span> m_lbl, <span class="at">fill =</span> metric)) <span class="sc">+</span></span>
-<span id="cb7-36"><a href="#cb7-36" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_col</span>(<span class="at">position =</span> <span class="fu">position_dodge</span>(<span class="at">width =</span> <span class="fl">0.72</span>), <span class="at">width =</span> <span class="fl">0.64</span>) <span class="sc">+</span></span>
-<span id="cb7-37"><a href="#cb7-37" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_text</span>(</span>
-<span id="cb7-38"><a href="#cb7-38" aria-hidden="true" tabindex="-1"></a>    <span class="fu">aes</span>(<span class="at">label =</span> <span class="fu">sprintf</span>(<span class="st">"%d/%d"</span>, cnt, n_tot)),</span>
-<span id="cb7-39"><a href="#cb7-39" aria-hidden="true" tabindex="-1"></a>    <span class="at">position =</span> <span class="fu">position_dodge</span>(<span class="at">width =</span> <span class="fl">0.72</span>),</span>
-<span id="cb7-40"><a href="#cb7-40" aria-hidden="true" tabindex="-1"></a>    <span class="at">hjust =</span> <span class="sc">-</span><span class="fl">0.15</span>,</span>
-<span id="cb7-41"><a href="#cb7-41" aria-hidden="true" tabindex="-1"></a>    <span class="at">size =</span> <span class="fl">2.75</span>,</span>
-<span id="cb7-42"><a href="#cb7-42" aria-hidden="true" tabindex="-1"></a>    <span class="at">fontface =</span> <span class="st">"bold"</span>,</span>
-<span id="cb7-43"><a href="#cb7-43" aria-hidden="true" tabindex="-1"></a>    <span class="at">color =</span> blog_colors<span class="sc">$</span>text</span>
-<span id="cb7-44"><a href="#cb7-44" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">+</span></span>
-<span id="cb7-45"><a href="#cb7-45" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_x_continuous</span>(<span class="at">limits =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">118</span>), <span class="at">breaks =</span> <span class="fu">seq</span>(<span class="dv">0</span>, <span class="dv">100</span>, <span class="dv">25</span>), <span class="at">labels =</span> <span class="cf">function</span>(x) <span class="fu">paste0</span>(x, <span class="st">"%"</span>)) <span class="sc">+</span></span>
-<span id="cb7-46"><a href="#cb7-46" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_fill_manual</span>(<span class="at">values =</span> <span class="fu">c</span>(blog_colors<span class="sc">$</span>gold, blog_colors<span class="sc">$</span>teal), <span class="at">name =</span> <span class="cn">NULL</span>) <span class="sc">+</span></span>
-<span id="cb7-47"><a href="#cb7-47" aria-hidden="true" tabindex="-1"></a>  <span class="fu">guides</span>(<span class="at">fill =</span> <span class="fu">guide_legend</span>(<span class="at">nrow =</span> <span class="dv">2</span>)) <span class="sc">+</span></span>
-<span id="cb7-48"><a href="#cb7-48" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(</span>
-<span id="cb7-49"><a href="#cb7-49" aria-hidden="true" tabindex="-1"></a>    <span class="at">title =</span> <span class="st">"Panel A: 47 Exact-Shardable Gold-HMC Models"</span>,</span>
-<span id="cb7-50"><a href="#cb7-50" aria-hidden="true" tabindex="-1"></a>    <span class="at">subtitle =</span> <span class="st">"Mini-batch runs use 16 epochs; SR-WeftVI &amp; VI use 0 s MCMC"</span>,</span>
-<span id="cb7-51"><a href="#cb7-51" aria-hidden="true" tabindex="-1"></a>    <span class="at">x =</span> <span class="st">"Models passing threshold (%)"</span>,</span>
-<span id="cb7-52"><a href="#cb7-52" aria-hidden="true" tabindex="-1"></a>    <span class="at">y =</span> <span class="cn">NULL</span></span>
-<span id="cb7-53"><a href="#cb7-53" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">+</span></span>
-<span id="cb7-54"><a href="#cb7-54" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_blog</span>(<span class="at">base_size =</span> <span class="fl">10.0</span>)</span>
-<span id="cb7-55"><a href="#cb7-55" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-56"><a href="#cb7-56" aria-hidden="true" tabindex="-1"></a>pb_keep <span class="ot">&lt;-</span> <span class="fu">c</span>(</span>
-<span id="cb7-57"><a href="#cb7-57" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Stan ADVI (meanfield)"</span>,</span>
-<span id="cb7-58"><a href="#cb7-58" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Stan ADVI (fullrank)"</span>,</span>
-<span id="cb7-59"><a href="#cb7-59" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Panel WAIVES (8ch)"</span>,</span>
-<span id="cb7-60"><a href="#cb7-60" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Mini-Batch SR-WeftVI (WAIVES)"</span>,</span>
-<span id="cb7-61"><a href="#cb7-61" aria-hidden="true" tabindex="-1"></a>  <span class="st">"SVRG-Stein"</span>,</span>
-<span id="cb7-62"><a href="#cb7-62" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Mini-Batch SR-WeftVI (SVRG)"</span>,</span>
-<span id="cb7-63"><a href="#cb7-63" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Stein-IV"</span>,</span>
-<span id="cb7-64"><a href="#cb7-64" aria-hidden="true" tabindex="-1"></a>  <span class="st">"SR-WeftVI"</span>,</span>
-<span id="cb7-65"><a href="#cb7-65" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Stan NUTS (4x1000)"</span></span>
-<span id="cb7-66"><a href="#cb7-66" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb7-67"><a href="#cb7-67" aria-hidden="true" tabindex="-1"></a>pb_short <span class="ot">&lt;-</span> <span class="fu">c</span>(</span>
-<span id="cb7-68"><a href="#cb7-68" aria-hidden="true" tabindex="-1"></a>  <span class="st">"ADVI (meanfield)"</span>,</span>
-<span id="cb7-69"><a href="#cb7-69" aria-hidden="true" tabindex="-1"></a>  <span class="st">"ADVI (fullrank)"</span>,</span>
-<span id="cb7-70"><a href="#cb7-70" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Panel WAIVES (8ch)"</span>,</span>
-<span id="cb7-71"><a href="#cb7-71" aria-hidden="true" tabindex="-1"></a>  <span class="st">"MB SR-WeftVI (WAIVES)"</span>,</span>
-<span id="cb7-72"><a href="#cb7-72" aria-hidden="true" tabindex="-1"></a>  <span class="st">"SVRG-Stein"</span>,</span>
-<span id="cb7-73"><a href="#cb7-73" aria-hidden="true" tabindex="-1"></a>  <span class="st">"MB SR-WeftVI (SVRG)"</span>,</span>
-<span id="cb7-74"><a href="#cb7-74" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Stein-IV (1 chart)"</span>,</span>
-<span id="cb7-75"><a href="#cb7-75" aria-hidden="true" tabindex="-1"></a>  <span class="st">"SR-WeftVI (full)"</span>,</span>
-<span id="cb7-76"><a href="#cb7-76" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Stan NUTS (4x1000)"</span></span>
-<span id="cb7-77"><a href="#cb7-77" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb7-78"><a href="#cb7-78" aria-hidden="true" tabindex="-1"></a>pb_sub <span class="ot">&lt;-</span> <span class="fu">subset</span>(pb_u, method <span class="sc">%in%</span> pb_keep)</span>
-<span id="cb7-79"><a href="#cb7-79" aria-hidden="true" tabindex="-1"></a>pb_sub<span class="sc">$</span>m_lbl <span class="ot">&lt;-</span> <span class="fu">factor</span>(pb_short[<span class="fu">match</span>(pb_sub<span class="sc">$</span>method, pb_keep)], <span class="at">levels =</span> <span class="fu">rev</span>(pb_short))</span>
-<span id="cb7-80"><a href="#cb7-80" aria-hidden="true" tabindex="-1"></a>pb_sub<span class="sc">$</span>case_lbl <span class="ot">&lt;-</span> <span class="fu">factor</span>(</span>
-<span id="cb7-81"><a href="#cb7-81" aria-hidden="true" tabindex="-1"></a>  pb_sub<span class="sc">$</span>case,</span>
-<span id="cb7-82"><a href="#cb7-82" aria-hidden="true" tabindex="-1"></a>  <span class="at">levels =</span> <span class="fu">c</span>(<span class="st">"large_logistic_t35_d120"</span>, <span class="st">"hier_funnel_glmm_d61"</span>, <span class="st">"sparse_funnel_glmm_d51"</span>),</span>
-<span id="cb7-83"><a href="#cb7-83" aria-hidden="true" tabindex="-1"></a>  <span class="at">labels =</span> <span class="fu">c</span>(<span class="st">"Collinear t3.5 (N=12k, d=120)"</span>, <span class="st">"Hier Funnel (N=4k, d=61)"</span>, <span class="st">"Sparse Funnel (N=800, d=51)"</span>)</span>
-<span id="cb7-84"><a href="#cb7-84" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb7-85"><a href="#cb7-85" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-86"><a href="#cb7-86" aria-hidden="true" tabindex="-1"></a>p_ub <span class="ot">&lt;-</span> <span class="fu">ggplot</span>(pb_sub, <span class="fu">aes</span>(<span class="at">x =</span> rmse_z, <span class="at">y =</span> m_lbl, <span class="at">color =</span> case_lbl, <span class="at">shape =</span> case_lbl)) <span class="sc">+</span></span>
-<span id="cb7-87"><a href="#cb7-87" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_vline</span>(<span class="at">xintercept =</span> <span class="fl">0.10</span>, <span class="at">linetype =</span> <span class="st">"dashed"</span>, <span class="at">color =</span> blog_colors<span class="sc">$</span>teal, <span class="at">linewidth =</span> <span class="fl">0.55</span>) <span class="sc">+</span></span>
-<span id="cb7-88"><a href="#cb7-88" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>(<span class="at">size =</span> <span class="fl">2.9</span>, <span class="at">position =</span> <span class="fu">position_dodge</span>(<span class="at">width =</span> <span class="fl">0.42</span>)) <span class="sc">+</span></span>
-<span id="cb7-89"><a href="#cb7-89" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_x_log10</span>(</span>
-<span id="cb7-90"><a href="#cb7-90" aria-hidden="true" tabindex="-1"></a>    <span class="at">limits =</span> <span class="fu">c</span>(<span class="fl">0.005</span>, <span class="fl">1.5</span>),</span>
-<span id="cb7-91"><a href="#cb7-91" aria-hidden="true" tabindex="-1"></a>    <span class="at">breaks =</span> <span class="fu">c</span>(<span class="fl">0.01</span>, <span class="fl">0.03</span>, <span class="fl">0.10</span>, <span class="fl">0.30</span>, <span class="fl">1.0</span>),</span>
-<span id="cb7-92"><a href="#cb7-92" aria-hidden="true" tabindex="-1"></a>    <span class="at">labels =</span> <span class="fu">c</span>(<span class="st">"0.01"</span>, <span class="st">"0.03"</span>, <span class="st">"0.10"</span>, <span class="st">"0.30"</span>, <span class="st">"1.0"</span>)</span>
-<span id="cb7-93"><a href="#cb7-93" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">+</span></span>
-<span id="cb7-94"><a href="#cb7-94" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_color_manual</span>(<span class="at">values =</span> <span class="fu">c</span>(blog_colors<span class="sc">$</span>blue, blog_colors<span class="sc">$</span>purple, blog_colors<span class="sc">$</span>red), <span class="at">name =</span> <span class="cn">NULL</span>) <span class="sc">+</span></span>
-<span id="cb7-95"><a href="#cb7-95" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_shape_manual</span>(<span class="at">values =</span> <span class="fu">c</span>(<span class="dv">16</span>, <span class="dv">17</span>, <span class="dv">15</span>), <span class="at">name =</span> <span class="cn">NULL</span>) <span class="sc">+</span></span>
-<span id="cb7-96"><a href="#cb7-96" aria-hidden="true" tabindex="-1"></a>  <span class="fu">guides</span>(<span class="at">color =</span> <span class="fu">guide_legend</span>(<span class="at">nrow =</span> <span class="dv">2</span>), <span class="at">shape =</span> <span class="fu">guide_legend</span>(<span class="at">nrow =</span> <span class="dv">2</span>)) <span class="sc">+</span></span>
-<span id="cb7-97"><a href="#cb7-97" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(</span>
-<span id="cb7-98"><a href="#cb7-98" aria-hidden="true" tabindex="-1"></a>    <span class="at">title =</span> <span class="st">"Panel B: GLMMs vs 8,000-Draw Gold HMC"</span>,</span>
-<span id="cb7-99"><a href="#cb7-99" aria-hidden="true" tabindex="-1"></a>    <span class="at">subtitle =</span> <span class="st">"Dashed line marks strict RMSE |z| &lt;= 0.10 SD cutoff"</span>,</span>
-<span id="cb7-100"><a href="#cb7-100" aria-hidden="true" tabindex="-1"></a>    <span class="at">x =</span> <span class="st">"Posterior mean RMSE |z| (log10 scale)"</span>,</span>
-<span id="cb7-101"><a href="#cb7-101" aria-hidden="true" tabindex="-1"></a>    <span class="at">y =</span> <span class="cn">NULL</span></span>
-<span id="cb7-102"><a href="#cb7-102" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">+</span></span>
-<span id="cb7-103"><a href="#cb7-103" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_blog</span>(<span class="at">base_size =</span> <span class="fl">10.0</span>)</span>
-<span id="cb7-104"><a href="#cb7-104" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-105"><a href="#cb7-105" aria-hidden="true" tabindex="-1"></a>(p_ua <span class="sc">|</span> p_ub) <span class="sc">&amp;</span> <span class="fu">theme</span>(<span class="at">legend.position =</span> <span class="st">"bottom"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>  <span class="st">"IW-WAIVES (8ch)"</span>,</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Mini-Batch SR-WeftVI (IW-WAIVES)"</span>,</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>  <span class="st">"SVRG-Stein"</span>,</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Mini-Batch SR-WeftVI (SVRG)"</span>,</span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Stein-IV"</span>,</span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>  <span class="st">"SR-WeftVI"</span>,</span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Stan NUTS (4x1000)"</span></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>pa_short <span class="ot">&lt;-</span> <span class="fu">c</span>(</span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Stan ADVI"</span>,</span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Panel WAIVES (8ch)"</span>,</span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a>  <span class="st">"IW-WAIVES (8ch)"</span>,</span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a>  <span class="st">"MB SR-WeftVI (IW-WAIVES)"</span>,</span>
+<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a>  <span class="st">"SVRG-Stein"</span>,</span>
+<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a>  <span class="st">"MB SR-WeftVI (SVRG)"</span>,</span>
+<span id="cb7-22"><a href="#cb7-22" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Stein-IV (1 chart)"</span>,</span>
+<span id="cb7-23"><a href="#cb7-23" aria-hidden="true" tabindex="-1"></a>  <span class="st">"SR-WeftVI (full)"</span>,</span>
+<span id="cb7-24"><a href="#cb7-24" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Stan NUTS (4x1000)"</span></span>
+<span id="cb7-25"><a href="#cb7-25" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb7-26"><a href="#cb7-26" aria-hidden="true" tabindex="-1"></a>pa_u<span class="sc">$</span>m_lbl <span class="ot">&lt;-</span> <span class="fu">factor</span>(pa_short[<span class="fu">match</span>(pa_u<span class="sc">$</span>method, pa_ord)], <span class="at">levels =</span> <span class="fu">rev</span>(pa_short))</span>
+<span id="cb7-27"><a href="#cb7-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-28"><a href="#cb7-28" aria-hidden="true" tabindex="-1"></a>pa_long <span class="ot">&lt;-</span> <span class="fu">rbind</span>(</span>
+<span id="cb7-29"><a href="#cb7-29" aria-hidden="true" tabindex="-1"></a>  <span class="fu">data.frame</span>(<span class="at">m_lbl =</span> pa_u<span class="sc">$</span>m_lbl, <span class="at">metric =</span> <span class="st">"Coarse mean (RMSE |z| &lt;= 0.25)"</span>, <span class="at">cnt =</span> pa_u<span class="sc">$</span>mean_ok_025, <span class="at">n_tot =</span> pa_u<span class="sc">$</span>n_models),</span>
+<span id="cb7-30"><a href="#cb7-30" aria-hidden="true" tabindex="-1"></a>  <span class="fu">data.frame</span>(<span class="at">m_lbl =</span> pa_u<span class="sc">$</span>m_lbl, <span class="at">metric =</span> <span class="st">"Strict AccOK (|z| &lt;= 0.10 &amp; SD &lt;= 5%)"</span>, <span class="at">cnt =</span> pa_u<span class="sc">$</span>pass_acc, <span class="at">n_tot =</span> pa_u<span class="sc">$</span>n_models)</span>
+<span id="cb7-31"><a href="#cb7-31" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb7-32"><a href="#cb7-32" aria-hidden="true" tabindex="-1"></a>pa_long<span class="sc">$</span>metric <span class="ot">&lt;-</span> <span class="fu">factor</span>(</span>
+<span id="cb7-33"><a href="#cb7-33" aria-hidden="true" tabindex="-1"></a>  pa_long<span class="sc">$</span>metric,</span>
+<span id="cb7-34"><a href="#cb7-34" aria-hidden="true" tabindex="-1"></a>  <span class="at">levels =</span> <span class="fu">c</span>(<span class="st">"Coarse mean (RMSE |z| &lt;= 0.25)"</span>, <span class="st">"Strict AccOK (|z| &lt;= 0.10 &amp; SD &lt;= 5%)"</span>)</span>
+<span id="cb7-35"><a href="#cb7-35" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb7-36"><a href="#cb7-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-37"><a href="#cb7-37" aria-hidden="true" tabindex="-1"></a>p_ua <span class="ot">&lt;-</span> <span class="fu">ggplot</span>(pa_long, <span class="fu">aes</span>(<span class="at">x =</span> <span class="dv">100</span> <span class="sc">*</span> cnt <span class="sc">/</span> n_tot, <span class="at">y =</span> m_lbl, <span class="at">fill =</span> metric)) <span class="sc">+</span></span>
+<span id="cb7-38"><a href="#cb7-38" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_col</span>(<span class="at">position =</span> <span class="fu">position_dodge</span>(<span class="at">width =</span> <span class="fl">0.72</span>), <span class="at">width =</span> <span class="fl">0.64</span>) <span class="sc">+</span></span>
+<span id="cb7-39"><a href="#cb7-39" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_text</span>(</span>
+<span id="cb7-40"><a href="#cb7-40" aria-hidden="true" tabindex="-1"></a>    <span class="fu">aes</span>(<span class="at">label =</span> <span class="fu">sprintf</span>(<span class="st">"%d/%d"</span>, cnt, n_tot)),</span>
+<span id="cb7-41"><a href="#cb7-41" aria-hidden="true" tabindex="-1"></a>    <span class="at">position =</span> <span class="fu">position_dodge</span>(<span class="at">width =</span> <span class="fl">0.72</span>),</span>
+<span id="cb7-42"><a href="#cb7-42" aria-hidden="true" tabindex="-1"></a>    <span class="at">hjust =</span> <span class="sc">-</span><span class="fl">0.15</span>,</span>
+<span id="cb7-43"><a href="#cb7-43" aria-hidden="true" tabindex="-1"></a>    <span class="at">size =</span> <span class="fl">2.75</span>,</span>
+<span id="cb7-44"><a href="#cb7-44" aria-hidden="true" tabindex="-1"></a>    <span class="at">fontface =</span> <span class="st">"bold"</span>,</span>
+<span id="cb7-45"><a href="#cb7-45" aria-hidden="true" tabindex="-1"></a>    <span class="at">color =</span> blog_colors<span class="sc">$</span>text</span>
+<span id="cb7-46"><a href="#cb7-46" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">+</span></span>
+<span id="cb7-47"><a href="#cb7-47" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_x_continuous</span>(<span class="at">limits =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">118</span>), <span class="at">breaks =</span> <span class="fu">seq</span>(<span class="dv">0</span>, <span class="dv">100</span>, <span class="dv">25</span>), <span class="at">labels =</span> <span class="cf">function</span>(x) <span class="fu">paste0</span>(x, <span class="st">"%"</span>)) <span class="sc">+</span></span>
+<span id="cb7-48"><a href="#cb7-48" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_fill_manual</span>(<span class="at">values =</span> <span class="fu">c</span>(blog_colors<span class="sc">$</span>gold, blog_colors<span class="sc">$</span>teal), <span class="at">name =</span> <span class="cn">NULL</span>) <span class="sc">+</span></span>
+<span id="cb7-49"><a href="#cb7-49" aria-hidden="true" tabindex="-1"></a>  <span class="fu">guides</span>(<span class="at">fill =</span> <span class="fu">guide_legend</span>(<span class="at">nrow =</span> <span class="dv">2</span>)) <span class="sc">+</span></span>
+<span id="cb7-50"><a href="#cb7-50" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(</span>
+<span id="cb7-51"><a href="#cb7-51" aria-hidden="true" tabindex="-1"></a>    <span class="at">title =</span> <span class="st">"Panel A: 47 Exact-Shardable Gold-HMC Models"</span>,</span>
+<span id="cb7-52"><a href="#cb7-52" aria-hidden="true" tabindex="-1"></a>    <span class="at">subtitle =</span> <span class="st">"SR-WeftVI &amp; VI use 0 s MCMC across all 47 models"</span>,</span>
+<span id="cb7-53"><a href="#cb7-53" aria-hidden="true" tabindex="-1"></a>    <span class="at">x =</span> <span class="st">"Models passing threshold (%)"</span>,</span>
+<span id="cb7-54"><a href="#cb7-54" aria-hidden="true" tabindex="-1"></a>    <span class="at">y =</span> <span class="cn">NULL</span></span>
+<span id="cb7-55"><a href="#cb7-55" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">+</span></span>
+<span id="cb7-56"><a href="#cb7-56" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_blog</span>(<span class="at">base_size =</span> <span class="fl">10.0</span>)</span>
+<span id="cb7-57"><a href="#cb7-57" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-58"><a href="#cb7-58" aria-hidden="true" tabindex="-1"></a>pb_keep <span class="ot">&lt;-</span> <span class="fu">c</span>(</span>
+<span id="cb7-59"><a href="#cb7-59" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Stan ADVI (meanfield)"</span>,</span>
+<span id="cb7-60"><a href="#cb7-60" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Stan ADVI (fullrank)"</span>,</span>
+<span id="cb7-61"><a href="#cb7-61" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Panel WAIVES (8ch)"</span>,</span>
+<span id="cb7-62"><a href="#cb7-62" aria-hidden="true" tabindex="-1"></a>  <span class="st">"IW-WAIVES (8ch)"</span>,</span>
+<span id="cb7-63"><a href="#cb7-63" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Mini-Batch SR-WeftVI (IW-WAIVES)"</span>,</span>
+<span id="cb7-64"><a href="#cb7-64" aria-hidden="true" tabindex="-1"></a>  <span class="st">"SVRG-Stein"</span>,</span>
+<span id="cb7-65"><a href="#cb7-65" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Mini-Batch SR-WeftVI (SVRG)"</span>,</span>
+<span id="cb7-66"><a href="#cb7-66" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Stein-IV"</span>,</span>
+<span id="cb7-67"><a href="#cb7-67" aria-hidden="true" tabindex="-1"></a>  <span class="st">"SR-WeftVI"</span>,</span>
+<span id="cb7-68"><a href="#cb7-68" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Stan NUTS (4x1000)"</span></span>
+<span id="cb7-69"><a href="#cb7-69" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb7-70"><a href="#cb7-70" aria-hidden="true" tabindex="-1"></a>pb_short <span class="ot">&lt;-</span> <span class="fu">c</span>(</span>
+<span id="cb7-71"><a href="#cb7-71" aria-hidden="true" tabindex="-1"></a>  <span class="st">"ADVI (meanfield)"</span>,</span>
+<span id="cb7-72"><a href="#cb7-72" aria-hidden="true" tabindex="-1"></a>  <span class="st">"ADVI (fullrank)"</span>,</span>
+<span id="cb7-73"><a href="#cb7-73" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Panel WAIVES (8ch)"</span>,</span>
+<span id="cb7-74"><a href="#cb7-74" aria-hidden="true" tabindex="-1"></a>  <span class="st">"IW-WAIVES (8ch)"</span>,</span>
+<span id="cb7-75"><a href="#cb7-75" aria-hidden="true" tabindex="-1"></a>  <span class="st">"MB SR-WeftVI (IW-WAIVES)"</span>,</span>
+<span id="cb7-76"><a href="#cb7-76" aria-hidden="true" tabindex="-1"></a>  <span class="st">"SVRG-Stein"</span>,</span>
+<span id="cb7-77"><a href="#cb7-77" aria-hidden="true" tabindex="-1"></a>  <span class="st">"MB SR-WeftVI (SVRG)"</span>,</span>
+<span id="cb7-78"><a href="#cb7-78" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Stein-IV (1 chart)"</span>,</span>
+<span id="cb7-79"><a href="#cb7-79" aria-hidden="true" tabindex="-1"></a>  <span class="st">"SR-WeftVI (full)"</span>,</span>
+<span id="cb7-80"><a href="#cb7-80" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Stan NUTS (4x1000)"</span></span>
+<span id="cb7-81"><a href="#cb7-81" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb7-82"><a href="#cb7-82" aria-hidden="true" tabindex="-1"></a>pb_sub <span class="ot">&lt;-</span> <span class="fu">subset</span>(pb_u, method <span class="sc">%in%</span> pb_keep)</span>
+<span id="cb7-83"><a href="#cb7-83" aria-hidden="true" tabindex="-1"></a>pb_sub<span class="sc">$</span>m_lbl <span class="ot">&lt;-</span> <span class="fu">factor</span>(pb_short[<span class="fu">match</span>(pb_sub<span class="sc">$</span>method, pb_keep)], <span class="at">levels =</span> <span class="fu">rev</span>(pb_short))</span>
+<span id="cb7-84"><a href="#cb7-84" aria-hidden="true" tabindex="-1"></a>pb_sub<span class="sc">$</span>case_lbl <span class="ot">&lt;-</span> <span class="fu">factor</span>(</span>
+<span id="cb7-85"><a href="#cb7-85" aria-hidden="true" tabindex="-1"></a>  pb_sub<span class="sc">$</span>case,</span>
+<span id="cb7-86"><a href="#cb7-86" aria-hidden="true" tabindex="-1"></a>  <span class="at">levels =</span> <span class="fu">c</span>(<span class="st">"large_logistic_t35_d120"</span>, <span class="st">"hier_funnel_glmm_d61"</span>, <span class="st">"sparse_funnel_glmm_d51"</span>),</span>
+<span id="cb7-87"><a href="#cb7-87" aria-hidden="true" tabindex="-1"></a>  <span class="at">labels =</span> <span class="fu">c</span>(<span class="st">"Collinear t3.5 (N=12k, d=120)"</span>, <span class="st">"Hier Funnel (N=4k, d=61)"</span>, <span class="st">"Sparse Funnel (N=800, d=51)"</span>)</span>
+<span id="cb7-88"><a href="#cb7-88" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb7-89"><a href="#cb7-89" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-90"><a href="#cb7-90" aria-hidden="true" tabindex="-1"></a>p_ub <span class="ot">&lt;-</span> <span class="fu">ggplot</span>(pb_sub, <span class="fu">aes</span>(<span class="at">x =</span> rmse_z, <span class="at">y =</span> m_lbl, <span class="at">color =</span> case_lbl, <span class="at">shape =</span> case_lbl)) <span class="sc">+</span></span>
+<span id="cb7-91"><a href="#cb7-91" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_vline</span>(<span class="at">xintercept =</span> <span class="fl">0.10</span>, <span class="at">linetype =</span> <span class="st">"dashed"</span>, <span class="at">color =</span> blog_colors<span class="sc">$</span>teal, <span class="at">linewidth =</span> <span class="fl">0.55</span>) <span class="sc">+</span></span>
+<span id="cb7-92"><a href="#cb7-92" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>(<span class="at">size =</span> <span class="fl">2.9</span>, <span class="at">position =</span> <span class="fu">position_dodge</span>(<span class="at">width =</span> <span class="fl">0.42</span>)) <span class="sc">+</span></span>
+<span id="cb7-93"><a href="#cb7-93" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_x_log10</span>(</span>
+<span id="cb7-94"><a href="#cb7-94" aria-hidden="true" tabindex="-1"></a>    <span class="at">limits =</span> <span class="fu">c</span>(<span class="fl">0.005</span>, <span class="fl">1.5</span>),</span>
+<span id="cb7-95"><a href="#cb7-95" aria-hidden="true" tabindex="-1"></a>    <span class="at">breaks =</span> <span class="fu">c</span>(<span class="fl">0.01</span>, <span class="fl">0.03</span>, <span class="fl">0.10</span>, <span class="fl">0.30</span>, <span class="fl">1.0</span>),</span>
+<span id="cb7-96"><a href="#cb7-96" aria-hidden="true" tabindex="-1"></a>    <span class="at">labels =</span> <span class="fu">c</span>(<span class="st">"0.01"</span>, <span class="st">"0.03"</span>, <span class="st">"0.10"</span>, <span class="st">"0.30"</span>, <span class="st">"1.0"</span>)</span>
+<span id="cb7-97"><a href="#cb7-97" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">+</span></span>
+<span id="cb7-98"><a href="#cb7-98" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_color_manual</span>(<span class="at">values =</span> <span class="fu">c</span>(blog_colors<span class="sc">$</span>blue, blog_colors<span class="sc">$</span>purple, blog_colors<span class="sc">$</span>red), <span class="at">name =</span> <span class="cn">NULL</span>) <span class="sc">+</span></span>
+<span id="cb7-99"><a href="#cb7-99" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_shape_manual</span>(<span class="at">values =</span> <span class="fu">c</span>(<span class="dv">16</span>, <span class="dv">17</span>, <span class="dv">15</span>), <span class="at">name =</span> <span class="cn">NULL</span>) <span class="sc">+</span></span>
+<span id="cb7-100"><a href="#cb7-100" aria-hidden="true" tabindex="-1"></a>  <span class="fu">guides</span>(<span class="at">color =</span> <span class="fu">guide_legend</span>(<span class="at">nrow =</span> <span class="dv">2</span>), <span class="at">shape =</span> <span class="fu">guide_legend</span>(<span class="at">nrow =</span> <span class="dv">2</span>)) <span class="sc">+</span></span>
+<span id="cb7-101"><a href="#cb7-101" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(</span>
+<span id="cb7-102"><a href="#cb7-102" aria-hidden="true" tabindex="-1"></a>    <span class="at">title =</span> <span class="st">"Panel B: GLMMs vs 8,000-Draw Gold HMC"</span>,</span>
+<span id="cb7-103"><a href="#cb7-103" aria-hidden="true" tabindex="-1"></a>    <span class="at">subtitle =</span> <span class="st">"Dashed line marks strict RMSE |z| &lt;= 0.10 SD cutoff"</span>,</span>
+<span id="cb7-104"><a href="#cb7-104" aria-hidden="true" tabindex="-1"></a>    <span class="at">x =</span> <span class="st">"Posterior mean RMSE |z| (log10 scale)"</span>,</span>
+<span id="cb7-105"><a href="#cb7-105" aria-hidden="true" tabindex="-1"></a>    <span class="at">y =</span> <span class="cn">NULL</span></span>
+<span id="cb7-106"><a href="#cb7-106" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">+</span></span>
+<span id="cb7-107"><a href="#cb7-107" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_blog</span>(<span class="at">base_size =</span> <span class="fl">10.0</span>)</span>
+<span id="cb7-108"><a href="#cb7-108" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-109"><a href="#cb7-109" aria-hidden="true" tabindex="-1"></a>(p_ua <span class="sc">|</span> p_ub) <span class="sc">&amp;</span> <span class="fu">theme</span>(<span class="at">legend.position =</span> <span class="st">"bottom"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
 <div id="fig-unified-vi-hmc" class="quarto-float quarto-figure quarto-figure-center anchored">
@@ -1316,14 +1321,14 @@ Table&nbsp;4: Panel A summary across 47 exact-shardable PosteriorDB and Stan Dis
 <div class="cell-output-display">
 <table class="cell caption-top table table-sm table-striped small">
 <colgroup>
-<col style="width: 25%">
-<col style="width: 5%">
+<col style="width: 26%">
+<col style="width: 4%">
 <col style="width: 12%">
-<col style="width: 18%">
+<col style="width: 17%">
 <col style="width: 8%">
 <col style="width: 6%">
-<col style="width: 15%">
-<col style="width: 9%">
+<col style="width: 14%">
+<col style="width: 8%">
 </colgroup>
 <thead>
 <tr class="header">
@@ -1344,7 +1349,7 @@ Table&nbsp;4: Panel A summary across 47 exact-shardable PosteriorDB and Stan Dis
 <td style="text-align: right;">0/47 (0.0%)</td>
 <td style="text-align: right;">7/47</td>
 <td style="text-align: right;">17.53</td>
-<td style="text-align: right;">0.208</td>
+<td style="text-align: right;">0.212</td>
 <td style="text-align: right;">0.8488</td>
 <td style="text-align: right;">48.90%</td>
 </tr>
@@ -1353,62 +1358,72 @@ Table&nbsp;4: Panel A summary across 47 exact-shardable PosteriorDB and Stan Dis
 <td style="text-align: right;">47/47</td>
 <td style="text-align: right;">1/47 (2.1%)</td>
 <td style="text-align: right;">10/47</td>
+<td style="text-align: right;">0.56</td>
+<td style="text-align: right;">0.010</td>
+<td style="text-align: right;">1.9811</td>
+<td style="text-align: right;">81.65%</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">IW-WAIVES (8ch)</td>
+<td style="text-align: right;">46/47</td>
+<td style="text-align: right;">20/47 (42.6%)</td>
+<td style="text-align: right;">36/47</td>
+<td style="text-align: right;">0.92</td>
+<td style="text-align: right;">0.018</td>
+<td style="text-align: right;">0.0274</td>
+<td style="text-align: right;">5.18%</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Mini-Batch SR-WeftVI (IW-WAIVES)</td>
+<td style="text-align: right;">47/47</td>
+<td style="text-align: right;">31/47 (66.0%)</td>
+<td style="text-align: right;">43/47</td>
+<td style="text-align: right;">2.21</td>
+<td style="text-align: right;">0.040</td>
+<td style="text-align: right;">0.0165</td>
+<td style="text-align: right;">3.25%</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">SVRG-Stein</td>
+<td style="text-align: right;">46/47</td>
+<td style="text-align: right;">15/47 (31.9%)</td>
+<td style="text-align: right;">29/47</td>
 <td style="text-align: right;">0.63</td>
 <td style="text-align: right;">0.011</td>
-<td style="text-align: right;">1.9811</td>
-<td style="text-align: right;">77.09%</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">Mini-Batch SR-WeftVI (WAIVES)</td>
-<td style="text-align: right;">46/47</td>
-<td style="text-align: right;">5/47 (10.6%)</td>
-<td style="text-align: right;">18/47</td>
-<td style="text-align: right;">14.47</td>
-<td style="text-align: right;">0.159</td>
-<td style="text-align: right;">0.5912</td>
-<td style="text-align: right;">49.95%</td>
+<td style="text-align: right;">0.0822</td>
+<td style="text-align: right;">5.56%</td>
 </tr>
 <tr class="even">
-<td style="text-align: left;">SVRG-Stein</td>
-<td style="text-align: right;">47/47</td>
-<td style="text-align: right;">4/47 (8.5%)</td>
-<td style="text-align: right;">22/47</td>
-<td style="text-align: right;">0.50</td>
-<td style="text-align: right;">0.011</td>
-<td style="text-align: right;">0.3589</td>
-<td style="text-align: right;">45.68%</td>
-</tr>
-<tr class="odd">
 <td style="text-align: left;">Mini-Batch SR-WeftVI (SVRG)</td>
-<td style="text-align: right;">46/47</td>
-<td style="text-align: right;">12/47 (25.5%)</td>
-<td style="text-align: right;">22/47</td>
-<td style="text-align: right;">13.82</td>
-<td style="text-align: right;">0.161</td>
-<td style="text-align: right;">0.3283</td>
-<td style="text-align: right;">37.51%</td>
+<td style="text-align: right;">47/47</td>
+<td style="text-align: right;">32/47 (68.1%)</td>
+<td style="text-align: right;">37/47</td>
+<td style="text-align: right;">1.90</td>
+<td style="text-align: right;">0.034</td>
+<td style="text-align: right;">0.0722</td>
+<td style="text-align: right;">2.57%</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">Stein-IV</td>
 <td style="text-align: right;">47/47</td>
 <td style="text-align: right;">37/47 (78.7%)</td>
 <td style="text-align: right;">46/47</td>
-<td style="text-align: right;">5.80</td>
-<td style="text-align: right;">0.035</td>
+<td style="text-align: right;">4.29</td>
+<td style="text-align: right;">0.029</td>
 <td style="text-align: right;">0.0122</td>
 <td style="text-align: right;">4.05%</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">SR-WeftVI</td>
 <td style="text-align: right;">47/47</td>
-<td style="text-align: right;">44/47 (93.6%)</td>
+<td style="text-align: right;">46/47 (97.9%)</td>
 <td style="text-align: right;">46/47</td>
-<td style="text-align: right;">9.55</td>
-<td style="text-align: right;">0.079</td>
+<td style="text-align: right;">6.88</td>
+<td style="text-align: right;">0.051</td>
 <td style="text-align: right;">0.0116</td>
-<td style="text-align: right;">0.68%</td>
+<td style="text-align: right;">0.70%</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">Stan NUTS (4x1000)</td>
 <td style="text-align: right;">47/47</td>
 <td style="text-align: right;">47/47 (100.0%)</td>
@@ -1452,7 +1467,7 @@ Table&nbsp;5: Panel B results across three clustered and centered-funnel logisti
 <table class="cell caption-top table table-sm table-striped small">
 <colgroup>
 <col style="width: 24%">
-<col style="width: 24%">
+<col style="width: 26%">
 <col style="width: 7%">
 <col style="width: 15%">
 <col style="width: 5%">
@@ -1492,58 +1507,67 @@ Table&nbsp;5: Panel B results across three clustered and centered-funnel logisti
 <tr class="odd">
 <td style="text-align: left;">Collinear t3.5 (N=12k, d=120)</td>
 <td style="text-align: left;">Panel WAIVES (8ch)</td>
-<td style="text-align: right;">0.037</td>
-<td style="text-align: right;">0.2067</td>
-<td style="text-align: right;">26.10%</td>
+<td style="text-align: right;">0.034</td>
+<td style="text-align: right;">0.1154</td>
+<td style="text-align: right;">35.47%</td>
 <td style="text-align: center;">—</td>
 <td style="text-align: left;">—</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Collinear t3.5 (N=12k, d=120)</td>
-<td style="text-align: left;">Mini-Batch SR-WeftVI (WAIVES)</td>
-<td style="text-align: right;">0.293</td>
-<td style="text-align: right;">0.0988</td>
-<td style="text-align: right;">25.08%</td>
+<td style="text-align: left;">IW-WAIVES (8ch)</td>
+<td style="text-align: right;">0.034</td>
+<td style="text-align: right;">0.0492</td>
+<td style="text-align: right;">9.04%</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">—</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Collinear t3.5 (N=12k, d=120)</td>
+<td style="text-align: left;">Mini-Batch SR-WeftVI (IW-WAIVES)</td>
+<td style="text-align: right;">0.093</td>
+<td style="text-align: right;">0.0631</td>
+<td style="text-align: right;">7.46%</td>
 <td style="text-align: center;">—</td>
 <td style="text-align: left;">affine</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">Collinear t3.5 (N=12k, d=120)</td>
 <td style="text-align: left;">SVRG-Stein</td>
-<td style="text-align: right;">0.028</td>
-<td style="text-align: right;">0.1373</td>
-<td style="text-align: right;">7.56%</td>
+<td style="text-align: right;">0.025</td>
+<td style="text-align: right;">0.1046</td>
+<td style="text-align: right;">7.87%</td>
 <td style="text-align: center;">—</td>
 <td style="text-align: left;">—</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">Collinear t3.5 (N=12k, d=120)</td>
 <td style="text-align: left;">Mini-Batch SR-WeftVI (SVRG)</td>
-<td style="text-align: right;">0.275</td>
-<td style="text-align: right;">0.1515</td>
-<td style="text-align: right;">8.60%</td>
+<td style="text-align: right;">0.079</td>
+<td style="text-align: right;">0.1058</td>
+<td style="text-align: right;">8.53%</td>
 <td style="text-align: center;">—</td>
 <td style="text-align: left;">affine</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">Collinear t3.5 (N=12k, d=120)</td>
 <td style="text-align: left;">Stein-IV</td>
-<td style="text-align: right;">3.561</td>
-<td style="text-align: right;">0.0077</td>
-<td style="text-align: right;">4.59%</td>
+<td style="text-align: right;">2.406</td>
+<td style="text-align: right;">0.0089</td>
+<td style="text-align: right;">4.47%</td>
 <td style="text-align: center;">Pass</td>
 <td style="text-align: left;">—</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">Collinear t3.5 (N=12k, d=120)</td>
 <td style="text-align: left;">SR-WeftVI</td>
-<td style="text-align: right;">5.774</td>
-<td style="text-align: right;">0.0096</td>
-<td style="text-align: right;">1.11%</td>
+<td style="text-align: right;">2.969</td>
+<td style="text-align: right;">0.0100</td>
+<td style="text-align: right;">1.07%</td>
 <td style="text-align: center;">Pass</td>
 <td style="text-align: left;">affine</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">Collinear t3.5 (N=12k, d=120)</td>
 <td style="text-align: left;">Stan NUTS (4x1000)</td>
 <td style="text-align: right;">28.713</td>
@@ -1552,7 +1576,7 @@ Table&nbsp;5: Panel B results across three clustered and centered-funnel logisti
 <td style="text-align: center;">Pass</td>
 <td style="text-align: left;">—</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">Hier Funnel (N=4k, d=61)</td>
 <td style="text-align: left;">Stan ADVI (meanfield)</td>
 <td style="text-align: right;">0.307</td>
@@ -1561,7 +1585,7 @@ Table&nbsp;5: Panel B results across three clustered and centered-funnel logisti
 <td style="text-align: center;">—</td>
 <td style="text-align: left;">—</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">Hier Funnel (N=4k, d=61)</td>
 <td style="text-align: left;">Stan ADVI (fullrank)</td>
 <td style="text-align: right;">0.376</td>
@@ -1570,57 +1594,66 @@ Table&nbsp;5: Panel B results across three clustered and centered-funnel logisti
 <td style="text-align: center;">—</td>
 <td style="text-align: left;">—</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">Hier Funnel (N=4k, d=61)</td>
 <td style="text-align: left;">Panel WAIVES (8ch)</td>
-<td style="text-align: right;">0.024</td>
-<td style="text-align: right;">0.2112</td>
-<td style="text-align: right;">26.71%</td>
+<td style="text-align: right;">0.015</td>
+<td style="text-align: right;">0.1999</td>
+<td style="text-align: right;">37.66%</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">—</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Hier Funnel (N=4k, d=61)</td>
+<td style="text-align: left;">IW-WAIVES (8ch)</td>
+<td style="text-align: right;">0.013</td>
+<td style="text-align: right;">0.0980</td>
+<td style="text-align: right;">14.00%</td>
 <td style="text-align: center;">—</td>
 <td style="text-align: left;">—</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">Hier Funnel (N=4k, d=61)</td>
-<td style="text-align: left;">Mini-Batch SR-WeftVI (WAIVES)</td>
-<td style="text-align: right;">1.110</td>
-<td style="text-align: right;">0.4048</td>
-<td style="text-align: right;">28.54%</td>
+<td style="text-align: left;">Mini-Batch SR-WeftVI (IW-WAIVES)</td>
+<td style="text-align: right;">0.259</td>
+<td style="text-align: right;">0.0954</td>
+<td style="text-align: right;">18.81%</td>
 <td style="text-align: center;">—</td>
 <td style="text-align: left;">multiparent_blowup</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Hier Funnel (N=4k, d=61)</td>
 <td style="text-align: left;">SVRG-Stein</td>
-<td style="text-align: right;">0.016</td>
-<td style="text-align: right;">0.4282</td>
-<td style="text-align: right;">13.22%</td>
+<td style="text-align: right;">0.011</td>
+<td style="text-align: right;">0.2272</td>
+<td style="text-align: right;">13.04%</td>
 <td style="text-align: center;">—</td>
 <td style="text-align: left;">—</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">Hier Funnel (N=4k, d=61)</td>
 <td style="text-align: left;">Mini-Batch SR-WeftVI (SVRG)</td>
-<td style="text-align: right;">1.087</td>
-<td style="text-align: right;">0.1913</td>
-<td style="text-align: right;">23.73%</td>
+<td style="text-align: right;">0.226</td>
+<td style="text-align: right;">0.2113</td>
+<td style="text-align: right;">25.64%</td>
 <td style="text-align: center;">—</td>
 <td style="text-align: left;">multiparent_blowup</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Hier Funnel (N=4k, d=61)</td>
 <td style="text-align: left;">Stein-IV</td>
-<td style="text-align: right;">0.609</td>
-<td style="text-align: right;">0.0127</td>
-<td style="text-align: right;">3.89%</td>
+<td style="text-align: right;">0.431</td>
+<td style="text-align: right;">0.0120</td>
+<td style="text-align: right;">4.17%</td>
 <td style="text-align: center;">Pass</td>
 <td style="text-align: left;">—</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">Hier Funnel (N=4k, d=61)</td>
 <td style="text-align: left;">SR-WeftVI</td>
-<td style="text-align: right;">0.949</td>
-<td style="text-align: right;">0.0131</td>
-<td style="text-align: right;">1.18%</td>
+<td style="text-align: right;">0.829</td>
+<td style="text-align: right;">0.0147</td>
+<td style="text-align: right;">1.23%</td>
 <td style="text-align: center;">Pass</td>
 <td style="text-align: left;">affine</td>
 </tr>
@@ -1654,58 +1687,67 @@ Table&nbsp;5: Panel B results across three clustered and centered-funnel logisti
 <tr class="odd">
 <td style="text-align: left;">Sparse Funnel (N=800, d=51)</td>
 <td style="text-align: left;">Panel WAIVES (8ch)</td>
-<td style="text-align: right;">0.011</td>
-<td style="text-align: right;">0.9748</td>
-<td style="text-align: right;">49.55%</td>
+<td style="text-align: right;">0.010</td>
+<td style="text-align: right;">1.0763</td>
+<td style="text-align: right;">55.02%</td>
 <td style="text-align: center;">—</td>
 <td style="text-align: left;">—</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Sparse Funnel (N=800, d=51)</td>
-<td style="text-align: left;">Mini-Batch SR-WeftVI (WAIVES)</td>
-<td style="text-align: right;">0.817</td>
-<td style="text-align: right;">0.2231</td>
-<td style="text-align: right;">18.49%</td>
+<td style="text-align: left;">IW-WAIVES (8ch)</td>
+<td style="text-align: right;">0.007</td>
+<td style="text-align: right;">0.9550</td>
+<td style="text-align: right;">51.07%</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">—</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Sparse Funnel (N=800, d=51)</td>
+<td style="text-align: left;">Mini-Batch SR-WeftVI (IW-WAIVES)</td>
+<td style="text-align: right;">0.177</td>
+<td style="text-align: right;">0.1599</td>
+<td style="text-align: right;">15.73%</td>
 <td style="text-align: center;">—</td>
 <td style="text-align: left;">multiparent_blowup</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">Sparse Funnel (N=800, d=51)</td>
 <td style="text-align: left;">SVRG-Stein</td>
-<td style="text-align: right;">0.007</td>
-<td style="text-align: right;">0.9776</td>
-<td style="text-align: right;">46.64%</td>
+<td style="text-align: right;">0.005</td>
+<td style="text-align: right;">1.2414</td>
+<td style="text-align: right;">62.63%</td>
 <td style="text-align: center;">—</td>
 <td style="text-align: left;">—</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">Sparse Funnel (N=800, d=51)</td>
-<td style="text-align: left;">Mini-Batch SR-WeftVI (SVRG)</td>
-<td style="text-align: right;">0.741</td>
-<td style="text-align: right;">0.2317</td>
-<td style="text-align: right;">20.53%</td>
-<td style="text-align: center;">—</td>
-<td style="text-align: left;">multiparent_blowup</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">Sparse Funnel (N=800, d=51)</td>
-<td style="text-align: left;">Stein-IV</td>
-<td style="text-align: right;">0.144</td>
-<td style="text-align: right;">0.1220</td>
-<td style="text-align: right;">7.14%</td>
+<td style="text-align: left;">Mini-Batch SR-WeftVI (SVRG)</td>
+<td style="text-align: right;">0.124</td>
+<td style="text-align: right;">0.2450</td>
+<td style="text-align: right;">23.89%</td>
 <td style="text-align: center;">—</td>
-<td style="text-align: left;">—</td>
+<td style="text-align: left;">multiparent_blowup</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Sparse Funnel (N=800, d=51)</td>
+<td style="text-align: left;">Stein-IV</td>
+<td style="text-align: right;">0.109</td>
+<td style="text-align: right;">0.1192</td>
+<td style="text-align: right;">7.08%</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">—</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Sparse Funnel (N=800, d=51)</td>
 <td style="text-align: left;">SR-WeftVI</td>
-<td style="text-align: right;">0.822</td>
-<td style="text-align: right;">0.0146</td>
-<td style="text-align: right;">1.21%</td>
+<td style="text-align: right;">0.420</td>
+<td style="text-align: right;">0.0190</td>
+<td style="text-align: right;">1.12%</td>
 <td style="text-align: center;">Pass</td>
 <td style="text-align: left;">multiparent_blowup</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">Sparse Funnel (N=800, d=51)</td>
 <td style="text-align: left;">Stan NUTS (4x1000)</td>
 <td style="text-align: right;">0.629</td>
@@ -1721,7 +1763,7 @@ Table&nbsp;5: Panel B results across three clustered and centered-funnel logisti
 </figure>
 </div>
 </div>
-<p>Two regimes stand out in <a href="#fig-unified-vi-hmc" class="quarto-xref">Figure&nbsp;4</a>, <a href="#tbl-unified-vi-panel-a" class="quarto-xref">Table&nbsp;4</a>, and <a href="#tbl-unified-vi-panel-b" class="quarto-xref">Table&nbsp;5</a>. Whenever full-dataset evaluations fit comfortably in memory (<span class="math inline">\(N \le 12{,}573\)</span> across Panel A), full-batch <code>Stein-IV</code> (<code>37/47</code> <code>AccOK</code> in <code>5.80 s</code>, <code>0.035 s</code> median) and <code>SR-WeftVI</code> (<code>44/47</code> = <code>93.6%</code> <code>AccOK</code> in <code>9.55 s</code>, <code>0.079 s</code> median, <code>Med |z| = 0.0116</code>, <code>Med SD MAE = 0.68%</code>, 21.4x faster than <code>Stan NUTS</code> at <code>204.7 s</code>) dominate both <code>Stan ADVI</code> (<code>0/47</code> <code>AccOK</code> in <code>17.5 s</code>) and 16-epoch mini-batch estimators, because unstandardized corpus predictors (<code>earnings</code>, <code>kidiq</code>, <code>sblrc</code>) span <span class="math inline">\(10^4\times\)</span> coordinate scales that full-batch L-BFGS resolves in a few dozen exact gradient calls. Within the 16-epoch subsampled budget, pairing stochastic IV with <code>fit_sr_vi(MiniBatchTarget)</code> improves both mini-batch estimators substantially: on Panel A, <code>Mini-Batch SR-WeftVI (WAIVES)</code> lifts <code>Panel WAIVES (8ch)</code> from <code>1/47</code> to <code>5/47</code> <code>AccOK</code> (<code>10/47</code> to <code>18/47</code> at <code>|z| &lt;= 0.25</code>) while cutting median <code>RMSE |z|</code> 3.35x (<code>1.981</code> to <code>0.591</code>), and <code>Mini-Batch SR-WeftVI (SVRG)</code> triples <code>SVRG-Stein</code> strict accuracy from <code>4/47</code> (<code>8.5%</code>) to <code>12/47</code> (<code>25.5%</code>). On Panel B, <code>Mini-Batch SR-WeftVI (WAIVES)</code> cuts <code>Panel WAIVES</code> posterior mean error on <code>large_logistic_t35_d120</code> (<span class="math inline">\(N = 12{,}000\)</span>, <span class="math inline">\(d = 120\)</span>) from <code>0.207</code> to <code>0.0988</code> in <code>0.293 s</code> (98x faster than 4-chain <code>Stan NUTS</code> at <code>28.7 s</code>), while on the sparse-group centered funnel <code>sparse_funnel_glmm_d51</code> (<span class="math inline">\(N = 800\)</span>, <span class="math inline">\(d = 51\)</span>, <span class="math inline">\(\tau_{\mathrm{true}} = 0.04\)</span>), where single-chart <code>Stein-IV</code> (<code>|z| = 0.122</code>, <code>SD MAE = 7.15%</code>) and both <code>Stan ADVI</code> variants fail, shared-batch <code>multiparent_blowup</code> cuts mini-batch <code>RMSE |z|</code> more than fourfold (<code>0.975 -&gt; 0.223</code> for WAIVES and <code>0.978 -&gt; 0.232</code> for SVRG) and full-batch <code>SR-WeftVI</code> is the sole pure-VI method to pass strict <code>AccOK</code> (<code>RMSE |z| = 0.0146</code>, <code>SD MAE = 1.21%</code> in <code>0.822 s</code>).</p>
+<p>Two regimes stand out in <a href="#fig-unified-vi-hmc" class="quarto-xref">Figure&nbsp;4</a>, <a href="#tbl-unified-vi-panel-a" class="quarto-xref">Table&nbsp;4</a>, and <a href="#tbl-unified-vi-panel-b" class="quarto-xref">Table&nbsp;5</a>. Whenever full-dataset evaluations fit comfortably in memory (<span class="math inline">\(N \le 12{,}573\)</span> across Panel A), full-batch <code>Stein-IV</code> (<code>37/47</code> <code>AccOK</code> in <code>4.29 s</code>, <code>0.029 s</code> median) and <code>SR-WeftVI</code> (<code>46/47</code> = <code>97.9%</code> <code>AccOK</code> in <code>6.88 s</code>, <code>0.051 s</code> median, <code>Med |z| = 0.0116</code>, <code>Med SD MAE = 0.70%</code>, 29.8x faster than <code>Stan NUTS</code> at <code>204.7 s</code>) lead every variational estimator, while <code>Stan ADVI</code> scores <code>0/47</code> <code>AccOK</code> in <code>17.5 s</code>. Within the subsampled budget, replacing unweighted <code>Panel WAIVES (8ch)</code> (<code>1/47</code> <code>AccOK</code>, <code>Med |z| = 1.981</code>) with lagged importance-weighted <code>IW-WAIVES (8ch)</code> jumps strict accuracy to <code>20/47</code> (<code>42.6%</code>, <code>36/47</code> at <code>|z| &lt;= 0.25</code>, <code>Med |z| = 0.0274</code>, <code>Med SD MAE = 5.18%</code>) in <code>0.92 s</code>. Pairing with <code>fit_sr_vi(MiniBatchTarget)</code> completes all <code>47/47</code> models (<code>0</code> errors) and lifts <code>Mini-Batch SR-WeftVI (IW-WAIVES)</code> to <code>31/47</code> (<code>66.0%</code>) strict <code>AccOK</code> and <code>43/47</code> (<code>91.5%</code>) at <code>|z| &lt;= 0.25</code> in <code>2.21 s</code> (<code>0.040 s</code> median, <code>Med |z| = 0.0165</code>, <code>Med SD MAE = 3.25%</code>), and <code>Mini-Batch SR-WeftVI (SVRG)</code> to <code>32/47</code> (<code>68.1%</code>) <code>AccOK</code> in <code>1.90 s</code> (<code>0.034 s</code> median, <code>Med SD MAE = 2.57%</code>). On Panel B, <code>IW-WAIVES (8ch)</code> cuts <code>Panel WAIVES</code> posterior mean error on <code>large_logistic_t35_d120</code> (<span class="math inline">\(N = 12{,}000\)</span>, <span class="math inline">\(d = 120\)</span>) from <code>0.115</code> (<code>SD MAE = 35.5%</code>) to <code>0.0492</code> (<code>SD MAE = 9.04%</code>) in <code>0.034 s</code>, and <code>Mini-Batch SR-WeftVI (IW-WAIVES)</code> reaches <code>RMSE |z| = 0.0631</code> and <code>SD MAE = 7.46%</code> in <code>0.093 s</code> (308x faster than 4-chain <code>Stan NUTS</code> at <code>28.7 s</code>, while full-batch <code>SR-WeftVI</code> passes strict <code>AccOK</code> at <code>|z| = 0.0100</code>, <code>SD MAE = 1.07%</code> in <code>2.97 s</code>). On <code>hier_funnel_glmm_d61</code> (<span class="math inline">\(N = 4{,}000\)</span>, <span class="math inline">\(d = 61\)</span>), <code>Mini-Batch SR-WeftVI (IW-WAIVES)</code> reaches <code>RMSE |z| = 0.0955</code> in <code>0.259 s</code>, and on the sparse-group centered funnel <code>sparse_funnel_glmm_d51</code> (<span class="math inline">\(N = 800\)</span>, <span class="math inline">\(d = 51\)</span>, <span class="math inline">\(\tau_{\mathrm{true}} = 0.04\)</span>), where single-chart <code>Stein-IV</code> (<code>|z| = 0.119</code>, <code>SD MAE = 7.08%</code>) and both <code>Stan ADVI</code> variants fail, shared-batch <code>multiparent_blowup</code> cuts mini-batch <code>RMSE |z|</code> sixfold (<code>1.076</code> and <code>0.955</code> down to <code>0.160</code> in <code>0.177 s</code>) while full-batch <code>SR-WeftVI</code> passes strict <code>AccOK</code> (<code>RMSE |z| = 0.0190</code>, <code>SD MAE = 1.12%</code>, <span class="math inline">\(\hat{k} = 0.035\)</span>) in <code>0.420 s</code>, ahead of 4-chain <code>Stan NUTS</code> (<code>0.629 s</code>).</p>
 </section>
 </section>
 <section id="how-weftmc.diagnose-diagnoses-parameterizations-without-running-mcmc" class="level2">
