@@ -136,7 +136,7 @@ $$
 \;-\;
 \underbrace{\frac{(n_1 - n_2)^2 / 2}{(n_1 + n_2)/2 + \tau^{-2}}}_{b_{\mathrm{s2z}}^\top D_{\mathrm{s2z}}^{-1} b_{\mathrm{s2z}}}
 \;=\;
-\frac{\tau^{-4}(n_1 + n_2) + 2 n_1 n_2 (n_1 + n_2 + \tau^{-2})}{(n_1 + \tau^{-2})(n_2 + \tau^{-2})\big((n_1 + n_2)/2 + \tau^{-2}\big)} \ge 0.
+\frac{\tfrac{1}{2}\big((n_1 + n_2)\tau^{-2} + 2 n_1 n_2\big)^2}{(n_1 + \tau^{-2})(n_2 + \tau^{-2})\big((n_1 + n_2)/2 + \tau^{-2}\big)} \ge 0.
 $$
 
 At the extreme split $n = (1, 0)$ and $\tau = 1$, $b_{\mathrm{conv}}^\top D_{\mathrm{conv}}^{-1} b_{\mathrm{conv}} = \frac{1}{2}$ and $b_{\mathrm{s2z}}^\top D_{\mathrm{s2z}}^{-1} b_{\mathrm{s2z}} = \frac{1}{3}$, meaning a decrease of $\frac{1}{6}$. If we assume dogmatically that the prior for $\alpha$ is $s_\alpha = 0.1$, the first entry along the leading diagonal will be $a_{\mathrm{s2z}} = (0.01 + 0.5)^{-1} + 1 = \frac{151}{51} \approx 2.96$, as opposed to $a_{\mathrm{conv}} = 100 + 1 = 101$. Division by $a$ switches the order of the normalized squared correlations such that $R^2_{\mathrm{conv}} = \frac{1}{202} \approx 0.005 < \frac{51}{453} \approx 0.113 = R^2_{\mathrm{s2z}}$. In figure 1, choosing dogmatic prior $s_\alpha = 0.1$ results in $\alpha$ being effectively set to 0. Prior variance on $\theta = \alpha + \bar{a}$ is then equal to the prior variance of the unobserved second group, i.e., 0.5.
