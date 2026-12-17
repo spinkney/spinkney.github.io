@@ -1,0 +1,29 @@
+---
+title: "OpenSwim Privacy Policy"
+comments: false
+search: false
+---
+
+Last updated: December 17, 2026
+
+This policy describes how the OpenSwim Garmin watch app handles information. It does not cover Garmin's services or this website.
+
+## Information OpenSwim uses
+
+OpenSwim processes swim activity and sensor data on your Garmin device to display and record your activity. Depending on your device and settings, this can include swim metrics, heart rate and GPS location. The app records activity data, including its own swim metrics, in a FIT activity file on the device.
+
+## Storage and sharing
+
+OpenSwim does not send your activity data to the developer or use a developer-operated server, advertising or analytics service. Garmin may synchronize the activity file to Garmin Connect when you sync your device. Garmin's handling of that information is governed by its own privacy policy and settings. If you choose to share an activity with another service, that service's policies also apply.
+
+## Your controls
+
+You can manage or delete recorded activities on your device and in Garmin Connect. Deleting a copy in one place may not remove copies stored elsewhere. Uninstalling OpenSwim does not necessarily delete activities already recorded.
+
+## Changes
+
+If this policy changes, the updated version and date will appear on this page.
+
+## Contact
+
+For privacy questions, contact Sean Pinkney at sean.pinkney@gmail.com.
